@@ -1,0 +1,45 @@
+{
+	"name": "gate-0.8.0-v3-twostep-r2",
+	"description": "The 0.8.0 gate's v3-twostep-r2, its 4 sessions, on DeepSeek V4.1 Flash through OpenRouter pinned to Morph fp8 (configs/models.openrouter-deepseek-morph-fp8.json, Pi's minimal thinking sent as reasoning effort low): two arms, the PENpi 0.8.0 candidate (f8c2cc599) and the PENpi 0.7.0 reference (b93bca2c5), no stock arm, concurrency 2. Read with the other two sets by src/gate080.ts under configs/gate-080-criteria.md; run only by scripts/gate-080.mjs, which also runs the paired rule's reruns and retries under this profile (reruns \"subset\": --sessions and --arms, each a subset of what it registers). Pass --agent candidate=<build>, --agent reference=<build> (both from `cli.ts build` of this profile's commits), --key-file <the key, mode 0600> and --scratch <a new empty folder>.",
+	"paid": true,
+	"models": "configs/archive/models.openrouter-deepseek-morph-fp8.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"candidate",
+		"reference"
+	],
+	"sessions": "all",
+	"agents": {
+		"candidate": {
+			"commit": "f8c2cc59963fb7952fb55eb5e3ee7b669d1e8645",
+			"note": "the PENpi 0.8.0 candidate: release/v0.8.0 at f8c2cc599, PR 45 as the outside review's round 6 passed it",
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": "b93bca2c500a99a5318cbbb0e7d1c42f90d939bd",
+			"note": "PENpi 0.7.0 (b93bca2c5, tree equal to the release d735229e9 apart from CHANGELOG.md)",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-gate-080.json",
+	"decisionSha256": "8a20ff6c4d7f5ba0f18c6a26e3fafc7231c1251c6436f430e84ad9680bf5d9bc",
+	"criteria": {
+		"path": "configs/gate-080-criteria.md",
+		"sha256": "431d3b690df59ea2d83f4dfa7bebdebc123596be314bb16e449a04a640566ec4"
+	},
+	"taskset": {
+		"path": "taskset/taskset-v3-twostep-r2.json",
+		"sha256": "c29c4d58f0274b36db8d4a04b463706a5b04051ded8c5e00376ca3e294b3913e"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's and the reference's engines are their builds' engine-only entries, pinned by their agents' commits."
+	},
+	"concurrency": 2,
+	"orderSeed": "gate-0.8.0-v3-twostep-r2",
+	"reruns": "subset"
+}

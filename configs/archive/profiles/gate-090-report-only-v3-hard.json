@@ -1,0 +1,37 @@
+{
+	"name": "gate-0.9.0-report-only-v3-hard",
+	"description": "The 0.9.0 gate's report-only arm on v3-hard (configs/gate-090-criteria.md, \"The report-only arm\"): PENpi 0.8.0's engine on upstream Pi v1.6.0, the upstream PR's head 0e38a2de9, configured as the candidate (configs/arms-gate-090-report-only.json), on the gate's model and provider pin. Run only by scripts/gate-090.mjs --report-only, on the sessions of a FAIL that the review names (--sessions), one unit a session; never read by the verdict. Pass --agent report-only=<build of this profile's commit>, --key-file <the key, mode 0600> and --scratch <a new empty folder>.",
+	"paid": true,
+	"models": "configs/models.openrouter-deepseek-pearl-research-fp8.json",
+	"arms": "configs/archive/arms-gate-090-report-only.json",
+	"armIds": [
+		"report-only"
+	],
+	"sessions": "all",
+	"agents": {
+		"report-only": {
+			"commit": "0e38a2de9062487c8c4fc1618f89107492b96e9f",
+			"note": "the upstream PR's head: PENpi 0.8.0's engine on upstream Pi v1.6.0 (docs(changelog): PENpi on upstream Pi v1.6.0)",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-gate-090.json",
+	"decisionSha256": "0345abe8f83da95d64485dd55a921ce49d415d1b3f3c83ea09401781f973a34e",
+	"criteria": {
+		"path": "configs/gate-090-criteria.md",
+		"sha256": "390f84f899d98491654fbb5507e965e224c46862d45c68a844df13c76fb66f2c"
+	},
+	"taskset": {
+		"path": "taskset/taskset-v3-hard.json",
+		"sha256": "d46cc29afb964175a8a66cb1c3e3ae2d4e2c8095b29fe671d9c5edcf3c589022"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's and the reference's engines are their builds' engine-only entries, pinned by their agents' commits."
+	},
+	"concurrency": 2,
+	"orderSeed": "gate-0.9.0-report-only-v3-hard",
+	"reruns": "subset"
+}

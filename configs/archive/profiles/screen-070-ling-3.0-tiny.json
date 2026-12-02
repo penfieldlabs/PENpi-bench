@@ -1,0 +1,49 @@
+{
+	"name": "screen-0.7.0-ling-3.0-tiny",
+	"description": "The 0.7.0 model screen, Ling 3.0 Tiny: report only, not a gate. The 0.7.0 gate's three builds and arms (stock Pi v1.5.0, the PENpi 0.7.0 candidate, the PENpi 0.6.1 reference; configs/arms-release-gate-070.json), task set v2, sessions s04, s27 and s29 (the GLM gate's hardest: the candidate missed facts in s04 and s29 and a rule in s27), 9 units, every session interleaved across the three arms, concurrency 2, on inclusionai/ling-3.0-tiny through OpenRouter pinned to Ant Digital (antdigital/fp8); configs/models.openrouter-screen-ling-3.0-tiny.json. Decision: configs/decision-screen-070.json (report only). Full-run estimate at the listed prices: about $3.30 for 90 units, so about $0.33 for these 9.",
+	"paid": true,
+	"models": "configs/archive/models.openrouter-screen-ling-3.0-tiny.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"stock",
+		"candidate",
+		"reference"
+	],
+	"sessions": "s04,s27,s29",
+	"agents": {
+		"stock": {
+			"commit": "f9a26365568127461c47a07a37dcb42c140a3ac5",
+			"note": "upstream Pi v1.5.0, the release PENpi 0.7.0 is based on",
+			"build": {
+				"kind": "pi-release",
+				"version": "1.5.0"
+			}
+		},
+		"candidate": {
+			"commit": "b93bca2c500a99a5318cbbb0e7d1c42f90d939bd",
+			"note": "the PENpi 0.7.0 release candidate: release/v0.7.0 moved onto the clean main (tree f63179d176850ce32015b76a305ef3b15d4364fd)",
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": "5decde4ba38d90f4f7a25196d03485143808ac89",
+			"note": "PENpi 0.6.1, the public v0.6.1 (the tag's commit) and main",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"taskset": {
+		"path": "taskset/taskset-v2.json",
+		"sha256": "248c8f09c455d2ccf2c9664017bdfb7214c284459de1e668862e3e9ccf4afb24"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's and the reference's engines are their builds' engine-only entries, pinned by their agents' commits."
+	},
+	"concurrency": 2,
+	"decision": "configs/archive/decision-screen-070.json",
+	"decisionSha256": "d77ff096483a877a6a817431365d7ebae1ffd7474d7f34935407b50a40a71868",
+	"orderSeed": "screen-0.7.0-ling-3.0-tiny"
+}

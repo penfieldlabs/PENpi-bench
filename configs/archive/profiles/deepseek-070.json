@@ -1,0 +1,49 @@
+{
+	"name": "deepseek-0.7.0",
+	"description": "The DeepSeek run of the 0.7.0 series: not a gate, the first run of the next series. The 0.7.0 gate's three builds and arms (stock Pi v1.5.0, the PENpi 0.7.0 candidate, the PENpi 0.6.1 reference; configs/arms-release-gate-070.json), task set v2, all 30 sessions, every session interleaved across the three arms, concurrency 2, on DeepSeek V4.1 Flash 1017 through OpenRouter pinned to Morph (morph/fp8), with the pilot's thinking setting (Pi's minimal sent as reasoning effort low; configs/models.openrouter-deepseek-morph-fp8.json). The decision file is report-only (configs/decision-v4.1-deepseek.json): the verdict reads REPORTED ONLY; no continuity claim, no stored-r2 check (REFERENCE DRIFT applies only on GLM). Its summary sets the starting thresholds of NOISY BASELINE for the next series. Before the run: reuse the gate's three builds (the same commits); run as the bench user with --agent stock=<build> --agent candidate=<build> --agent reference=<build> --key-file <the key, mode 0600> --scratch <a new empty folder>.",
+	"paid": true,
+	"models": "configs/archive/models.openrouter-deepseek-morph-fp8.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"stock",
+		"candidate",
+		"reference"
+	],
+	"sessions": "all",
+	"agents": {
+		"stock": {
+			"commit": "f9a26365568127461c47a07a37dcb42c140a3ac5",
+			"note": "upstream Pi v1.5.0, the release PENpi 0.7.0 is based on",
+			"build": {
+				"kind": "pi-release",
+				"version": "1.5.0"
+			}
+		},
+		"candidate": {
+			"commit": "b93bca2c500a99a5318cbbb0e7d1c42f90d939bd",
+			"note": "the PENpi 0.7.0 release candidate: release/v0.7.0 moved onto the clean main (tree f63179d176850ce32015b76a305ef3b15d4364fd)",
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": "5decde4ba38d90f4f7a25196d03485143808ac89",
+			"note": "PENpi 0.6.1, the public v0.6.1 (the tag's commit) and main",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-v4.1-deepseek.json",
+	"decisionSha256": "a230168f6d771bb4fdc012d0d8c6c8655c3871b90b1c1d6f70d4a53e008eb066",
+	"taskset": {
+		"path": "taskset/taskset-v2.json",
+		"sha256": "248c8f09c455d2ccf2c9664017bdfb7214c284459de1e668862e3e9ccf4afb24"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's and the reference's engines are their builds' engine-only entries, pinned by their agents' commits."
+	},
+	"concurrency": 2,
+	"orderSeed": "deepseek-0.7.0"
+}

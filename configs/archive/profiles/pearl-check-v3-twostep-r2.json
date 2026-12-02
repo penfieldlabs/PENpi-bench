@@ -1,0 +1,47 @@
+{
+	"name": "pearl-check-v3-twostep-r2",
+	"description": "The check before the 0.9.0 gate (v3-twostep-r2): the session(s) s02 on DeepSeek V4.1 Flash through OpenRouter pinned to Pearl Research fp8 with no fallbacks (configs/models.openrouter-deepseek-pearl-research-fp8.json), one arm: candidate, the PENpi 0.9.0 release candidate, with the gate model's tokenizer file placed. Read by src/pearl-check.ts under configs/pearl-check-criteria.md; run only by scripts/pearl-check.mjs, under its $0.60 cap. agents.candidate.commit is set to the release candidate's commit at the pin; until then it is null and a paid run refuses to start. Pass --agent candidate=<build of that commit>, --key-file <the key, mode 0600>, --tokenizer-dir <a folder holding the pinned file> and --scratch <a new empty folder>.",
+	"paid": true,
+	"models": "configs/models.openrouter-deepseek-pearl-research-fp8.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"candidate"
+	],
+	"sessions": "s02",
+	"agents": {
+		"candidate": {
+			"commit": "8868245ddd1c7d0bafaeac69c02028af3ff403ef",
+			"note": "the PENpi 0.9.0 release candidate: set at the pin, once the release candidate is built",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-gate-080.json",
+	"decisionSha256": "8a20ff6c4d7f5ba0f18c6a26e3fafc7231c1251c6436f430e84ad9680bf5d9bc",
+	"criteria": {
+		"path": "configs/pearl-check-criteria.md",
+		"sha256": "7007d82dff152828db7a8fc348bbbdf227ff88aba5d6e0a2b98809e884c01344"
+	},
+	"taskset": {
+		"path": "taskset/taskset-v3-twostep-r2.json",
+		"sha256": "c29c4d58f0274b36db8d4a04b463706a5b04051ded8c5e00376ca3e294b3913e"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's engine is its build's engine-only entry, pinned by its agent's commit."
+	},
+	"tokenizerFiles": {
+		"arms": [
+			"candidate"
+		],
+		"pins": [
+			{
+				"sha256": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b",
+				"size": 6367257
+			}
+		]
+	},
+	"concurrency": 2,
+	"orderSeed": "pearl-check-v3-twostep-r2"
+}

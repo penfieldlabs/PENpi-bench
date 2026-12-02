@@ -1,0 +1,44 @@
+{
+	"name": "mock-peek-0.8.0",
+	"description": "Free dry run of the held-out set on the local mock model with the 0.8.0 gate's own builds: stock = upstream Pi v1.5.1 (dd30101cf), candidate = PENpi 0.8.0 (b91c0a405, given with --commit), reference = PENpi 0.7.0 (b93bca2c5, given with --commit). The mock pages with offset where a 0.8.0 reply offers it, so 0.8.0's replies (offset pages, result hits with from:) run through the unit records and the held-out reading; the numbers say nothing about real models.",
+	"paid": false,
+	"models": "configs/models.mock.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"stock",
+		"candidate",
+		"reference"
+	],
+	"sessions": "s01,s02,s03,s04",
+	"agents": {
+		"stock": {
+			"commit": null,
+			"build": {
+				"kind": "pi-release",
+				"version": "1.5.1"
+			}
+		},
+		"candidate": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-screen-080.json",
+	"taskset": {
+		"path": "taskset/taskset-v3-twostep-held-out.json",
+		"sha256": "f767f2dc692fd509041a0dc26036184c4549eb0c576c1b69b27ab4639174deb2"
+	},
+	"engine": {
+		"sha256": null
+	},
+	"concurrency": 2,
+	"orderSeed": "mock-peek-0.8.0"
+}

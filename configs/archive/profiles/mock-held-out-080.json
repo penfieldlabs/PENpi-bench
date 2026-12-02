@@ -1,0 +1,44 @@
+{
+	"name": "mock-held-out-0.8.0",
+	"description": "Free dry run of the held-out set (task set v3-twostep-r2's design from seed e4-v3-twostep-h2, src/taskgen-twostep.ts --held-out) on the local mock model: stock, candidate and reference, its 4 sessions. The mock peek before the held-out set is pinned for a run (080 gate proposal, section 11); the numbers exercise the harness, the replant, the staged N values, the per-fact records and the held-out reading; they say nothing about real models.",
+	"paid": false,
+	"models": "configs/models.mock.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"stock",
+		"candidate",
+		"reference"
+	],
+	"sessions": "s01,s02,s03,s04",
+	"agents": {
+		"stock": {
+			"commit": null,
+			"build": {
+				"kind": "pi-release",
+				"version": "1.5.0"
+			}
+		},
+		"candidate": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-screen-080.json",
+	"taskset": {
+		"path": "taskset/taskset-v3-twostep-held-out.json",
+		"sha256": "f767f2dc692fd509041a0dc26036184c4549eb0c576c1b69b27ab4639174deb2"
+	},
+	"engine": {
+		"sha256": null
+	},
+	"concurrency": 2,
+	"orderSeed": "mock-held-out-0.8.0"
+}

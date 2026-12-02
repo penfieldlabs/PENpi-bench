@@ -1,0 +1,53 @@
+{
+	"name": "screen-0.8.0-p2-mimo-v2.6-flash",
+	"description": "The 0.8.0 model screen, pass 2, MiMo-V2.6-Flash: report only, not a gate (configs/screen-080-criteria.md, pinned below). All three arms (stock Pi v1.5.0, the PENpi 0.7.0 candidate, the PENpi 0.6.1 reference), configs/arms-release-gate-070.json, task set v2, sessions s04, s27 and s29, 9 units, concurrency 2, on xiaomi/mimo-v2.6-flash through OpenRouter pinned to GMICloud (gmicloud/bf16); configs/models.openrouter-screen080-mimo-v2.6-flash.json. Decision: configs/decision-screen-080.json (report only).",
+	"paid": true,
+	"models": "configs/archive/models.openrouter-screen080-mimo-v2.6-flash.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"stock",
+		"candidate",
+		"reference"
+	],
+	"sessions": "s04,s27,s29",
+	"agents": {
+		"stock": {
+			"commit": "f9a26365568127461c47a07a37dcb42c140a3ac5",
+			"note": "upstream Pi v1.5.0, the release PENpi 0.7.0 is based on",
+			"build": {
+				"kind": "pi-release",
+				"version": "1.5.0"
+			}
+		},
+		"candidate": {
+			"commit": "b93bca2c500a99a5318cbbb0e7d1c42f90d939bd",
+			"note": "the PENpi 0.7.0 release candidate, as in the 0.7.0 gate and the first screen (tree f63179d176850ce32015b76a305ef3b15d4364fd)",
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": "5decde4ba38d90f4f7a25196d03485143808ac89",
+			"note": "PENpi 0.6.1, the public v0.6.1 (the tag's commit)",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"taskset": {
+		"path": "taskset/taskset-v2.json",
+		"sha256": "248c8f09c455d2ccf2c9664017bdfb7214c284459de1e668862e3e9ccf4afb24"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's and the reference's engines are their builds' engine-only entries, pinned by their agents' commits."
+	},
+	"concurrency": 2,
+	"decision": "configs/archive/decision-screen-080.json",
+	"decisionSha256": "dcf12a15c6c94cb85c9b7a0e85e4ec5b5069fb5ae1bf13b3d1629edbdb2c7b43",
+	"criteria": {
+		"path": "configs/screen-080-criteria.md",
+		"sha256": "64e2f235c3103e11ee61fa516aa6502b2c43fc01e69d04d4988a5ecb84b45c7f"
+	},
+	"orderSeed": "screen-0.8.0-p2-mimo-v2.6-flash"
+}

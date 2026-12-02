@@ -1,0 +1,62 @@
+{
+	"notes": [
+		"PENpi 0.10.0 Phase A held-out matched-length decision file: compares final PENpi 0.10.0 (`candidate`, d4668bf93) against upstream stock Pi v1.6.0 (`stock`, faac585884ae) on a fresh never-before-run 30-session seed (penpi-0100-public-heldout) with matched fixed filler length (35 filler steps in both arms, minFillerEvents: 2).",
+		"Uses strict ANSWER: scoring (rulesv4.ts: exact requires an ANSWER: line matching the expected value verbatim; normalized reads whole-token matches), module compliance reading (checker reading reported beside it), by-cause timeouts, and symmetric arm failures."
+	],
+	"version": 4,
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"timeouts": "by-cause",
+	"armFailures": true,
+	"armFailureKinds": "symmetric",
+	"scorer": "strict",
+	"moduleNotFound": "not compliant",
+	"clientErrors": "arm failure",
+	"fixedFloor": {
+		"reference": null,
+		"noReferenceBecause": "0.10.0 held-out matched-length study compares candidate directly against stock Pi v1.6.0 on the same run without a separate prior-release reference arm"
+	},
+	"noisyBaseline": {
+		"earlierRuns": [],
+		"maxFactDrop": 0.1,
+		"summaryValues": {
+			"k": 5,
+			"m": 3
+		},
+		"whenFlagged": "floor or repeat",
+		"notApplicable": {
+			"a": "first held-out matched-length study in the 0.10.0 series"
+		}
+	},
+	"providerPinFlag": {
+		"maxNotReturned": 0.1,
+		"noProviderName": "flag",
+		"endpoints": "flag"
+	},
+	"headline": true,
+	"shipGate": {
+		"treatment": "candidate",
+		"baseline": "stock",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		},
+		"noSummarization": true,
+		"taskMargin": 0.05,
+		"summarization": {
+			"contentCheck": true,
+			"auxiliary": []
+		}
+	},
+	"comparisons": [
+		[
+			"candidate",
+			"stock"
+		]
+	]
+}

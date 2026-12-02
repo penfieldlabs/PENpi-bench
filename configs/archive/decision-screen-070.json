@@ -1,0 +1,117 @@
+{
+	"notes": [
+		"The 0.7.0 model screen (2026-11-08): five cheaper models, three sessions each (s04, s27, s29), report only, never a gate. It looks for a cheap gate model that is weak enough that the candidate slips sometimes, but still able to do the tasks and use the context tools.",
+		"The rules are configs/decision-v4.1-deepseek.json's (version 4, amendment 1, reportOnly), applied to describe each run: the verdict reads REPORTED ONLY. seriesStart is left out: a screen opens no series. REFERENCE DRIFT does not apply off GLM-5.3-Flash (referenceDrift.appliesTo), and NOISY BASELINE (a) does not apply (no earlier run on these models).",
+		"Three sessions are few: the pairs rule's 10% means any dropped pair reads REPEAT RUN, and the intervals are wide. The screen is read unit by unit, not by its verdict."
+	],
+	"version": 4,
+	"amendment": 1,
+	"reportOnly": true,
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"timeouts": "by-cause",
+	"armFailures": true,
+	"armFailureKinds": "symmetric",
+	"scorer": "strict",
+	"moduleNotFound": "not compliant",
+	"clientErrors": "arm failure",
+	"fixedFloor": {
+		"reference": {
+			"sameRun": true,
+			"arm": "reference",
+			"why": "the previous PENpi release (0.6.1), configured as the candidate, in the same run",
+			"leaveOutFacts": [],
+			"tasks": [
+				"t1"
+			]
+		},
+		"factPoints": 0.03,
+		"compliancePoints": 0.05,
+		"reading": "module"
+	},
+	"referenceDrift": {
+		"arm": "reference",
+		"against": {
+			"run": "release-gate-0.5.0-rc5-r2",
+			"arm": "candidate",
+			"why": "the stored r2 floor: the last candidate that passed a release gate (0.5.0 r2), on task set v1 of the same seed",
+			"inputsSha256": "5cc8f81d52b8b4a45b813c800ba9c40fe6ecf27766d15694349527b74df9685a",
+			"expected": {
+				"pairs": 30,
+				"facts": {
+					"k": 265,
+					"n": 270
+				},
+				"compliance": {
+					"k": 29,
+					"n": 30
+				}
+			},
+			"leaveOutFacts": [
+				"f05"
+			],
+			"tasks": [
+				"t1"
+			],
+			"sameSeed": true,
+			"leaveOutFlagged": true
+		},
+		"factPoints": 0.03,
+		"compliancePoints": 0.05,
+		"reading": "module",
+		"appliesTo": {
+			"models": [
+				"z-ai/glm-5.3-flash"
+			],
+			"otherwise": "the stored r2 floor was measured on GLM-5.3-Flash; on another model the two runs do not measure the same thing"
+		},
+		"whenFailed": "repeat run"
+	},
+	"noisyBaseline": {
+		"earlierRuns": [],
+		"maxFactDrop": 0.1,
+		"summaryValues": {
+			"k": 5,
+			"m": 3
+		},
+		"whenFlagged": "floor or repeat",
+		"notApplicable": {
+			"a": "no earlier run on this model: this run is the first of its series"
+		}
+	},
+	"providerPinFlag": {
+		"maxNotReturned": 0.1,
+		"noProviderName": "flag",
+		"endpoints": "flag"
+	},
+	"headline": true,
+	"shipGate": {
+		"treatment": "candidate",
+		"baseline": "stock",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		},
+		"noSummarization": true,
+		"taskMargin": 0.05,
+		"summarization": {
+			"contentCheck": true,
+			"auxiliary": []
+		}
+	},
+	"comparisons": [
+		[
+			"candidate",
+			"reference"
+		],
+		[
+			"reference",
+			"stock"
+		]
+	]
+}

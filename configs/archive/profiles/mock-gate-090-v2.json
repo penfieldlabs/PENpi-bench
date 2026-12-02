@@ -1,0 +1,48 @@
+{
+	"name": "mock-gate-0.9.0-v2",
+	"description": "Free dry run of the 0.9.0 gate's v2, all 30 sessions on the local mock model under the gate model's name (configs/models.mock-gate-090.json: the candidate counts on the gate model's own tokenizer file, placed from --tokenizer-dir), with the gate's two arms and builds: candidate = the PENpi 0.9.0 release candidate, reference = PENpi 0.8.0 (f8c2cc599), both given with --agent; the gate's decision file. Run by scripts/gate-090.mjs --mock with the other two sets, and by scripts/gate-prepin.mjs. The numbers exercise the harness, the records, the gate reader and the driver; they say nothing about real models.",
+	"paid": false,
+	"models": "configs/archive/models.mock-gate-090.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"candidate",
+		"reference"
+	],
+	"sessions": "all",
+	"agents": {
+		"candidate": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-gate-090.json",
+	"taskset": {
+		"path": "taskset/taskset-v2.json",
+		"sha256": "248c8f09c455d2ccf2c9664017bdfb7214c284459de1e668862e3e9ccf4afb24"
+	},
+	"engine": {
+		"sha256": null
+	},
+	"tokenizerFiles": {
+		"arms": [
+			"candidate"
+		],
+		"pins": [
+			{
+				"sha256": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b",
+				"size": 6367257
+			}
+		]
+	},
+	"concurrency": 2,
+	"orderSeed": "mock-gate-0.9.0-v2",
+	"reruns": "subset"
+}

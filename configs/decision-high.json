@@ -1,0 +1,24 @@
+{
+	"notes": [
+		"Optional secondary of the release gate (profile release-gate-high): candidate-high against stock-high, both at thinking high, 10 pairs, same run. REPORTED ONLY, never a gate (reportOnly): the release gate's rules are applied to describe the run, and the verdict reads \"REPORTED ONLY, not a gate\". Ten pairs give wide intervals (about ±19 points on a compliance difference).",
+		"Rules applied as in decision.json: pairs dropped when either unit is invalid or missing, more than 10% dropped means repeat; fact recall, compliance (module reading, 5 points, interval), task success not worse, 0 compaction events and 0 summarization requests in the candidate, retrieval bounds."
+	],
+	"reportOnly": true,
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"shipGate": {
+		"treatment": "candidate-high",
+		"baseline": "stock-high",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		},
+		"noSummarization": true
+	},
+	"comparisons": []
+}

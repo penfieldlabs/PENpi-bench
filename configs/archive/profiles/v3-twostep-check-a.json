@@ -1,0 +1,45 @@
+{
+	"name": "v3-twostep-check-a",
+	"description": "The v3-twostep check on DeepSeek, part a (stock and candidate, its 4 sessions): task set v3-twostep, concurrency 2, on DeepSeek as in the 0.7.0 run (configs/models.openrouter-deepseek-morph-fp8.json), the 0.7.0 builds. The criteria (configs/v3-twostep-check-criteria.md, pinned) cap the two parts together at $1.47. Report only. Run with --agent <arm>=<build> for its arms, --key-file <the key, mode 0600> and --scratch <a new empty folder>.",
+	"paid": true,
+	"models": "configs/archive/models.openrouter-deepseek-morph-fp8.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"stock",
+		"candidate"
+	],
+	"sessions": "all",
+	"agents": {
+		"stock": {
+			"commit": "f9a26365568127461c47a07a37dcb42c140a3ac5",
+			"note": "upstream Pi v1.5.0, the release PENpi 0.7.0 is based on",
+			"build": {
+				"kind": "pi-release",
+				"version": "1.5.0"
+			}
+		},
+		"candidate": {
+			"commit": "b93bca2c500a99a5318cbbb0e7d1c42f90d939bd",
+			"note": "the PENpi 0.7.0 release candidate: release/v0.7.0 moved onto the clean main (tree f63179d176850ce32015b76a305ef3b15d4364fd)",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"taskset": {
+		"path": "taskset/taskset-v3-twostep.json",
+		"sha256": "eb8e478b20a4f8c74f4e8dc5856b227cb67054667b874778aab5b678dccf9989"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's and the reference's engines are their builds' engine-only entries, pinned by their agents' commits."
+	},
+	"concurrency": 2,
+	"decision": "configs/archive/decision-v3-twostep-check.json",
+	"decisionSha256": "1cb4116f7a8796dac8d6e8014e3f749a8acb09bf7843824bdc7916571bb056f5",
+	"criteria": {
+		"path": "configs/v3-twostep-check-criteria.md",
+		"sha256": "32f613ac9aac6efb413b16c491c2f6bca16f68940746bfb83526a9a5e7af3182"
+	},
+	"orderSeed": "v3-twostep-check-a"
+}

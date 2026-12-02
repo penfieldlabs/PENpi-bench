@@ -1,0 +1,44 @@
+{
+	"name": "mock-harder-0.8.0",
+	"description": "Free dry run of task set v3-hard (src/taskgen-hard.ts) on the local mock model: stock, candidate and reference, its 4 sessions. The numbers exercise the harness and the replant; they say nothing about real models. No rule is pinned yet.",
+	"paid": false,
+	"models": "configs/models.mock.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"stock",
+		"candidate",
+		"reference"
+	],
+	"sessions": "s01,s02,s03,s04",
+	"agents": {
+		"stock": {
+			"commit": null,
+			"build": {
+				"kind": "pi-release",
+				"version": "1.5.0"
+			}
+		},
+		"candidate": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-screen-080.json",
+	"taskset": {
+		"path": "taskset/taskset-v3-hard.json",
+		"sha256": "d46cc29afb964175a8a66cb1c3e3ae2d4e2c8095b29fe671d9c5edcf3c589022"
+	},
+	"engine": {
+		"sha256": null
+	},
+	"concurrency": 2,
+	"orderSeed": "mock-harder-0.8.0"
+}

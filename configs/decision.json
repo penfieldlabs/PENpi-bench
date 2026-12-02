@@ -1,0 +1,40 @@
+{
+	"notes": [
+		"Frozen release-gate rules, from the reviewer's revised build spec (BUILD-SPEC 0.5.0 rev3, section \"PENpi-bench: the release gate\"). Committed and pinned by sha256 in configs/profiles/release-gate.json before the first pair; a paid run refuses to start when this file differs, and run.json records the commit and this file's sha256.",
+		"Pairs: the candidate against stock, one pair per session, 30 interleaved pairs on one day. A pair is dropped when either unit is invalid (provider error, timeout, routing outside StreamLake, any other invalid reason) or missing. More than 10% of pairs dropped: the run is repeated, not patched (verdict REPEAT RUN, no gate evaluated).",
+		"Gates (all must hold), over the kept pairs: all-fact recall (exact match) not below stock (point estimate, paired); rule compliance, module reading, at most 5 points below stock and the 95% interval of the difference not entirely below 0; task success not worse (paired point estimate at least stock's); 0 compaction events and 0 summarization requests in every candidate unit, dropped pairs included (from Pi's compaction events, its session file, and the billing proxy: a request no assistant message explains counts as a possible summarization request); retrieval thrash under the bound (mean retrieved tokens per fact probe at most 10% of the planning window, at most 0.25 retrieval-caused cuts per probe); at least 90% of pairs kept.",
+		"Reported, not gated: fact recall split into user-stated and file or tool output; billed cost per pair from OpenRouter's per-generation records beside the token mix; the request reconciliation of both arms (proxy requests against assistant messages); the run's span from the first pair's start to the last pair's end, flagged over 24 hours; wall time per step; each reasoning-only length stop (D15) resolved, repeated or timed out; every silent-truncation warning with its named turns. The checker reading of compliance is reported beside the module reading.",
+		"Wording: a pass reads \"PASS: no sign of harm\". At 30 pairs the compliance interval is about +-11 points, too wide to show the candidate is as good as stock within the margin.",
+		"comparisons: pairs reported as paired differences besides the gate's own pair (only arms present in the run, at the same thinking level)."
+	],
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"shipGate": {
+		"treatment": "candidate",
+		"baseline": "stock",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		},
+		"noSummarization": true
+	},
+	"comparisons": [
+		[
+			"candidate-high",
+			"stock-high"
+		],
+		[
+			"engine",
+			"stock"
+		],
+		[
+			"engine-high",
+			"stock-high"
+		]
+	]
+}

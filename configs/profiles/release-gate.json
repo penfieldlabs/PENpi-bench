@@ -1,0 +1,39 @@
+{
+	"name": "release-gate",
+	"description": "The 0.5.0 release gate: two agent builds in one run. stock = upstream Pi at the commit PENpi 0.5.0 is based on (v1.1.0); candidate = the PENpi 0.5.0 release candidate with its built-in engine on shipping defaults. GLM-5.3-Flash via OpenRouter (StreamLake), thinking minimal, all 30 sessions as 30 interleaved pairs. Before the run: set agents.candidate.commit to the release candidate's commit, commit, then run with --agent stock=<pi checkout> --agent candidate=<PENpi checkout>. The candidate's engine is loaded from its checkout with -e .pi/extensions/penpi/engine-only.ts (the engine without Penfield memory or MCP; --no-extensions keeps everything else off), with PENPI_ENGINE_LOG set per unit; a candidate unit with no engine.log or no cut entries is invalid.",
+	"paid": true,
+	"models": "configs/models.openrouter-glm.json",
+	"arms": "configs/arms-release-gate-r2.json",
+	"armIds": [
+		"stock",
+		"candidate"
+	],
+	"sessions": "all",
+	"agents": {
+		"stock": {
+			"commit": "abe508e1b89912adde45528136c3221eb69acdd7",
+			"note": "upstream Pi v1.1.0, the commit PENpi 0.5.0 is based on"
+		},
+		"candidate": {
+			"commit": "b5211ed48d8db17129da9683061b011b4d3a9ed0",
+			"note": "the PENpi 0.5.0 release candidate (RC5)"
+		}
+	},
+	"decision": "configs/decision-v3.json",
+	"decisionSha256": "588bd64948b5f3e814ac440c291a0dcb14e91156d747ddb4b684efe5808f6da6",
+	"taskset": {
+		"path": "taskset/taskset.json",
+		"sha256": "1238d6b1d0653690dc947c5a064a2c2b97d5c874c2037eb168158454277e6bdf"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's engine is its build's engine-only entry, pinned by agents.candidate.commit."
+	},
+	"tokenizer": {
+		"repo": "zai-org/GLM-5.3-Flash",
+		"revision": "91b69215804f2d2036a8867f6ce44848e278dcda",
+		"tokenizerJsonSha256": "19e773648cb4e65de8660ea6365e10acca112d42a854923df93db4a6f333a82d"
+	},
+	"concurrency": 2,
+	"orderSeed": "release-gate-0.5.0"
+}

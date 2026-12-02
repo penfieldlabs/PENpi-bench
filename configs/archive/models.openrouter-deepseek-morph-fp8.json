@@ -1,0 +1,110 @@
+{
+	"name": "openrouter-deepseek-v4.1-flash-morph-fp8",
+	"description": "DeepSeek V4.1 Flash 1017 through OpenRouter (the DeepSeek pilot and the 0.7.0 DeepSeek run, the v3 checks, and the 0.8.0 gate), upstream pinned to Morph (morph/fp8, fp8) with no fallbacks, as the GLM gate pins StreamLake: every request goes through the unit's billing proxy, which holds the key and records OpenRouter's generation id; the billed cost and the serving provider come from OpenRouter's generation records, and a request served by another provider makes the unit invalid. ds-200k declares a 200,000-token window although the model accepts 1,048,576, so both arms plan for the same window as in the GLM gate and stock Pi compacts at 200,000 - 16,384; ds-1m declares the real window. Thinking: this model offers the efforts max, high, low and none (OpenRouter's model list, 2026-11-05), no minimal; thinkingLevelMap sends Pi's minimal as low, the lowest effort that still reasons.",
+	"requiredEnv": [
+		"OPENROUTER_API_KEY"
+	],
+	"billing": {
+		"kind": "openrouter",
+		"upstream": "https://openrouter.ai/api/v1",
+		"provider": "Morph",
+		"keyEnv": "OPENROUTER_API_KEY"
+	},
+	"piModelsJson": {
+		"providers": {
+			"ds-200k": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$OPENROUTER_API_KEY",
+				"models": [
+					{
+						"id": "deepseek/deepseek-v4.1-flash-1017",
+						"name": "DeepSeek V4.1 Flash 1017 on Morph fp8 (200k declared)",
+						"reasoning": true,
+						"thinkingLevelMap": {
+							"minimal": "low"
+						},
+						"input": [
+							"text"
+						],
+						"contextWindow": 200000,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.059,
+							"output": 0.52,
+							"cacheRead": 0.005,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"openRouterRouting": {
+								"order": [
+									"morph/fp8"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				]
+			},
+			"ds-1m": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$OPENROUTER_API_KEY",
+				"models": [
+					{
+						"id": "deepseek/deepseek-v4.1-flash-1017",
+						"name": "DeepSeek V4.1 Flash 1017 on Morph fp8 (1M)",
+						"reasoning": true,
+						"thinkingLevelMap": {
+							"minimal": "low"
+						},
+						"input": [
+							"text"
+						],
+						"contextWindow": 1048576,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.059,
+							"output": 0.52,
+							"cacheRead": 0.005,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"openRouterRouting": {
+								"order": [
+									"morph/fp8"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				]
+			}
+		}
+	},
+	"roles": {
+		"primary": {
+			"provider": "ds-200k",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "minimal"
+		},
+		"primaryHigh": {
+			"provider": "ds-200k",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "high"
+		},
+		"long": {
+			"provider": "ds-1m",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "minimal"
+		}
+	},
+	"promptTimeoutMs": 900000,
+	"notes": [
+		"cost: Morph's endpoint price for morph/fp8 on OpenRouter on 2026-11-22 (USD per million tokens: input 0.059, output 0.52, cache read 0.005; GET /api/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints). Pi computes piCostUsd from it; costUsd is what OpenRouter billed. Until 2026-11-09 at least the price was input 0.022, output 0.4, cache read 0.004: every unit of the 0.7.0 DeepSeek run and of the r2b check was billed what those prices give for its tokens (billed against computed 0.999 and 1.000), so the bill follows the listed price, and with this price Pi's computed cost is what OpenRouter bills.",
+		"maxTokens 16,384 is the output limit per response for every arm, as in the GLM gate (the endpoint allows 943,718).",
+		"Endpoint facts checked 2026-11-05 from GET /api/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints: context 1,048,576; supports tools, tool_choice, reasoning, reasoning_effort, max_tokens; implicit caching supported."
+	]
+}

@@ -1,0 +1,27 @@
+{
+	"name": "mock",
+	"description": "Free mock mode: the local mock model, both arms, the 3 smoke sessions. Exercises the whole harness; the numbers say nothing about real models. scripts/mock.sh starts the mock and runs this profile.",
+	"paid": false,
+	"models": "configs/models.mock.json",
+	"arms": "configs/arms.json",
+	"armIds": [
+		"stock",
+		"engine"
+	],
+	"sessions": "smoke",
+	"agents": {
+		"stock": {
+			"commit": null
+		}
+	},
+	"decision": "configs/decision.json",
+	"taskset": {
+		"path": "taskset/taskset.json",
+		"sha256": "1238d6b1d0653690dc947c5a064a2c2b97d5c874c2037eb168158454277e6bdf"
+	},
+	"engine": {
+		"sha256": null
+	},
+	"concurrency": 2,
+	"orderSeed": "mock"
+}

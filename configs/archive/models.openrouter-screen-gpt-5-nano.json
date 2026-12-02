@@ -1,0 +1,64 @@
+{
+	"name": "openrouter-screen-gpt-5-nano",
+	"description": "The 0.7.0 model screen only (report only, not a gate): GPT-5 Nano (openai/gpt-5-nano) through OpenRouter, upstream pinned to OpenAI (openai) with no fallbacks, as the gates pin theirs: every request goes through the unit's billing proxy, which holds the key and records OpenRouter's generation id; the billed cost and the serving provider come from OpenRouter's generation records, and a request served by another provider makes the unit invalid. screen-200k declares a 200,000-token window (the model accepts 400,000), so every arm plans for the same window as in the gates and stock Pi compacts at 200,000 - 16,384. Thinking: reasoning_effort supported, with minimal the lowest effort OpenAI accepts for GPT-5 models; Pi's minimal is sent as reasoning.effort minimal. Not the openai/flex endpoint (half price, but flex processing is slow and can be refused under load, which an interactive agent cannot wait out), nor Azure (twice the cache-read price).",
+	"requiredEnv": [
+		"OPENROUTER_API_KEY"
+	],
+	"billing": {
+		"kind": "openrouter",
+		"upstream": "https://openrouter.ai/api/v1",
+		"provider": "OpenAI",
+		"keyEnv": "OPENROUTER_API_KEY"
+	},
+	"piModelsJson": {
+		"providers": {
+			"screen-200k": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$OPENROUTER_API_KEY",
+				"models": [
+					{
+						"id": "openai/gpt-5-nano",
+						"name": "GPT-5 Nano on OpenAI (200k declared)",
+						"reasoning": true,
+						"input": [
+							"text"
+						],
+						"contextWindow": 200000,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.05,
+							"output": 0.4,
+							"cacheRead": 0.005,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"thinkingFormat": "openrouter",
+							"openRouterRouting": {
+								"order": [
+									"openai"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				]
+			}
+		}
+	},
+	"roles": {
+		"primary": {
+			"provider": "screen-200k",
+			"model": "openai/gpt-5-nano",
+			"thinking": "minimal"
+		}
+	},
+	"promptTimeoutMs": 900000,
+	"notes": [
+		"cost: OpenAI's endpoint price for openai on OpenRouter on 2026-11-08 (USD per million tokens: input 0.05, output 0.4, cache read 0.005). Pi computes piCostUsd from it; costUsd is what OpenRouter billed.",
+		"maxTokens 16,384 is the output limit per response for every arm, as in the gates (the endpoint allows 128,000).",
+		"Endpoint facts checked 2026-11-08 from GET /api/v1/models/openai/gpt-5-nano/endpoints: OpenAI openai, quantization unknown, context 400,000; supports tools, tool_choice and reasoning, reasoning_effort; bills cache reads.",
+		"What is sent for thinking: compat.thinkingFormat openrouter, so every request carries reasoning: { effort: \"minimal\" } (Pi's minimal, unmapped)."
+	]
+}

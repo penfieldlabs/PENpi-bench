@@ -1,0 +1,130 @@
+{
+	"description": "Arms of the benchmark. stock = upstream Pi as a user gets it (Pi defaults, built-in compaction, no engine). candidate = the PENpi release candidate build (agent \"candidate\") with its built-in context engine on shipping defaults: the harness loads the build's engine-only entry (.pi/extensions/penpi/engine-only.ts: the engine without Penfield memory or MCP) and sets nothing beyond the common settings. engine = an engine FILE loaded into the stock build (--engine; for prototype work), with the engine's own defaults (options {}). The -high arms are the same at thinking high. Every setting the harness changes from the agent's defaults is listed here or in docs/BASELINE.md, with the reason. Add an arm by adding an entry: agent names the build (a key of the profile's agents; default stock); engine is null (stock), {\"builtin\": true, \"entry\": <file in the build's checkout>} (the build's own engine, loaded with -e) or {\"options\": {...}} (an engine file; options go to createContextEngine() unchanged); settings are merged over common.settings into the unit's private settings.json.",
+	"common": {
+		"settings": {
+			"cacheWarming": "off",
+			"enableInstallTelemetry": false,
+			"quietStartup": true
+		},
+		"piArgs": [],
+		"why": {
+			"cacheWarming": "Pi's default sends background cache-refresh requests: upstream Pi to v1.5.0 and PENpi to 0.7.0 warm while a run streams (\"streaming\"), upstream from v1.5.1 also for up to 30 minutes between runs (\"idle\"); PENpi from 0.8.0 follows upstream's \"idle\". They cost money, are not part of the session, and depend on timing; off in every arm so neither arm is billed for them.",
+			"enableInstallTelemetry": "Pi's default (true) sends an anonymous version ping after updates. Off: units run offline (PI_OFFLINE=1) and must not call anything but the model.",
+			"quietStartup": "Pi's default (false) prints a startup banner. Off in RPC mode; it never reaches the model."
+		}
+	},
+	"estimatorAssumes": {
+		"pin": true,
+		"notice": false
+	},
+	"arms": [
+		{
+			"id": "stock",
+			"label": "Stock agent: Pi defaults, built-in compaction",
+			"modelRole": "primary",
+			"engine": null,
+			"settings": {
+				"compaction": {
+					"enabled": true
+				}
+			},
+			"why": "compaction.enabled true is Pi's default; it is set explicitly so the harness can check it (get_state.autoCompactionEnabled). Reserve and keep-recent stay at Pi's defaults (16,384 and 20,000 tokens), so compaction triggers at the declared window minus 16,384."
+		},
+		{
+			"id": "candidate",
+			"label": "PENpi release candidate: built-in engine on shipping defaults",
+			"modelRole": "primary",
+			"agent": "candidate",
+			"engine": {
+				"builtin": true,
+				"entry": ".pi/extensions/penpi/engine-only.ts"
+			},
+			"settings": {},
+			"why": "The release candidate build's context engine as a user gets it: its own defaults, no engine option and no compaction setting set by the harness. It is loaded through the build's engine-only entry, so Penfield memory and MCP stay off: memory would carry facts across sessions and arms, and the bench measures the context engine within one session."
+		},
+		{
+			"id": "candidate-high",
+			"label": "PENpi release candidate at thinking high",
+			"modelRole": "primaryHigh",
+			"agent": "candidate",
+			"engine": {
+				"builtin": true,
+				"entry": ".pi/extensions/penpi/engine-only.ts"
+			},
+			"settings": {},
+			"why": "As candidate, at thinking high. Always paired with stock-high."
+		},
+		{
+			"id": "engine",
+			"label": "Engine file loaded into the stock build (prototype work)",
+			"modelRole": "primary",
+			"engine": {
+				"options": {}
+			},
+			"settings": {
+				"compaction": {
+					"enabled": false
+				}
+			},
+			"why": "Prototype mode: an engine file given with --engine, loaded through the generated wrapper. The engine replaces compaction and refuses to run with it on. No engine option is set: the engine runs with its own defaults."
+		},
+		{
+			"id": "stock-high",
+			"label": "Stock agent at thinking high",
+			"modelRole": "primaryHigh",
+			"engine": null,
+			"settings": {
+				"compaction": {
+					"enabled": true
+				}
+			},
+			"why": "As stock, at thinking high: the baseline of every high-thinking arm."
+		},
+		{
+			"id": "engine-high",
+			"label": "Engine file at thinking high (prototype work)",
+			"modelRole": "primaryHigh",
+			"engine": {
+				"options": {}
+			},
+			"settings": {
+				"compaction": {
+					"enabled": false
+				}
+			},
+			"why": "As engine, at thinking high."
+		},
+		{
+			"id": "engine-d15-answer",
+			"label": "D15 A/B: engine file, reasoningOnlyContinuation \"answer\", thinking high",
+			"modelRole": "primaryHigh",
+			"engine": {
+				"options": {
+					"reasoningOnlyContinuation": "answer"
+				}
+			},
+			"settings": {
+				"compaction": {
+					"enabled": false
+				}
+			},
+			"why": "D15 A/B arm: the port's new message after a reasoning-only length stop (its default). Everything else as the engine's defaults; compared only with the other D15 arm (same run, same thinking level), by what follows each length stop."
+		},
+		{
+			"id": "engine-d15-continue",
+			"label": "D15 A/B: engine file, reasoningOnlyContinuation \"continue\", thinking high",
+			"modelRole": "primaryHigh",
+			"engine": {
+				"options": {
+					"reasoningOnlyContinuation": "continue"
+				}
+			},
+			"settings": {
+				"compaction": {
+					"enabled": false
+				}
+			},
+			"why": "D15 A/B arm: the previous engine's continuation message. Everything else as the engine's defaults; compared only with the other D15 arm (same run, same thinking level), by what follows each length stop."
+		}
+	]
+}

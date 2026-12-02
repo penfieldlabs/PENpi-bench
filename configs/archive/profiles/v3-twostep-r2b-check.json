@@ -1,0 +1,36 @@
+{
+	"name": "v3-twostep-r2b-check",
+	"description": "The v3-twostep-r2b check on DeepSeek, the r2 check rerun on the bench with the session-file hole closed (the candidate only, its 4 sessions): task set v3-twostep-r2, concurrency 2, on DeepSeek as in the 0.7.0 run (configs/models.openrouter-deepseek-morph-fp8.json), the 0.7.0 build. The criteria (configs/v3-twostep-r2b-check-criteria.md, pinned) cap it at $0.80. Report only. Run with --agent candidate=<build>, --key-file <the key, mode 0600> and --scratch <a new empty folder>.",
+	"paid": true,
+	"models": "configs/archive/models.openrouter-deepseek-morph-fp8.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"candidate"
+	],
+	"sessions": "all",
+	"agents": {
+		"candidate": {
+			"commit": "b93bca2c500a99a5318cbbb0e7d1c42f90d939bd",
+			"note": "the PENpi 0.7.0 release candidate: release/v0.7.0 moved onto the clean main (tree f63179d176850ce32015b76a305ef3b15d4364fd)",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"taskset": {
+		"path": "taskset/taskset-v3-twostep-r2.json",
+		"sha256": "c29c4d58f0274b36db8d4a04b463706a5b04051ded8c5e00376ca3e294b3913e"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's and the reference's engines are their builds' engine-only entries, pinned by their agents' commits."
+	},
+	"concurrency": 2,
+	"decision": "configs/archive/decision-v3-twostep-r2b-check.json",
+	"decisionSha256": "c52d85ef50ce070c259fcba3e347c3890151ebe76bfbae86f0f06522f7473e0b",
+	"criteria": {
+		"path": "configs/v3-twostep-r2b-check-criteria.md",
+		"sha256": "ea917ba5f3b44e48d4fe5dbafa079a4d6db4082b88db6f441cfaf31e159b43fe"
+	},
+	"orderSeed": "v3-twostep-r2b-check"
+}

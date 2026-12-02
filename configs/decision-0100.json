@@ -1,0 +1,63 @@
+{
+	"notes": [
+		"PENpi 0.10.0 canonical head-to-head decision file: compares PENpi 0.10.0 (`candidate`, non-compacting FIFO context engine with single local o200k_base BPE counter and verbatim context_search/context_recall) directly against upstream stock Pi v1.6.0 (`stock`, default built-in compaction).",
+		"Uses strict scoring (hedged multi-candidate answers rejected as substantive misses), module compliance reading, by-cause timeouts, and symmetric arm failures.",
+		"Restores stock Pi as the primary baseline so the benchmark directly measures whether PENpi's core vision (non-compacting FIFO + verbatim recall) beats upstream Pi compaction."
+	],
+	"version": 4,
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"timeouts": "by-cause",
+	"armFailures": true,
+	"armFailureKinds": "symmetric",
+	"scorer": "strict",
+	"moduleNotFound": "not compliant",
+	"clientErrors": "arm failure",
+	"fixedFloor": {
+		"reference": null,
+		"noReferenceBecause": "0.10.0 head-to-head study compares candidate directly against stock Pi v1.6.0 on the same run without a separate prior-release reference arm"
+	},
+	"noisyBaseline": {
+		"earlierRuns": [],
+		"maxFactDrop": 0.1,
+		"summaryValues": {
+			"k": 5,
+			"m": 3
+		},
+		"whenFlagged": "floor or repeat",
+		"notApplicable": {
+			"a": "first study in the 0.10.0 head-to-head series"
+		}
+	},
+	"providerPinFlag": {
+		"maxNotReturned": 0.1,
+		"noProviderName": "flag",
+		"endpoints": "flag"
+	},
+	"headline": true,
+	"shipGate": {
+		"treatment": "candidate",
+		"baseline": "stock",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		},
+		"noSummarization": true,
+		"taskMargin": 0.05,
+		"summarization": {
+			"contentCheck": true,
+			"auxiliary": []
+		}
+	},
+	"comparisons": [
+		[
+			"candidate",
+			"stock"
+		]
+	]
+}

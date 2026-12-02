@@ -1,0 +1,48 @@
+{
+	"name": "mock-screen-0.8.0-p2",
+	"description": "Free dry run of the 0.8.0 model screen's pass 2 profiles (configs/profiles/screen-080-p2-*.json) on the local mock model: the same three arms and builds, task set v2, sessions s04, s27 and s29, the screen's report-only decision file and its pinned criteria. scripts/mock.sh --profile configs/profiles/mock-screen-080-p2.json --agent <arm>=<build> ... --scratch <new folder>. The numbers exercise the harness and the rules; they say nothing about real models.",
+	"paid": false,
+	"models": "configs/models.mock.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"stock",
+		"candidate",
+		"reference"
+	],
+	"sessions": "s04,s27,s29",
+	"agents": {
+		"stock": {
+			"commit": null,
+			"build": {
+				"kind": "pi-release",
+				"version": "1.5.0"
+			}
+		},
+		"candidate": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-screen-080.json",
+	"taskset": {
+		"path": "taskset/taskset-v2.json",
+		"sha256": "248c8f09c455d2ccf2c9664017bdfb7214c284459de1e668862e3e9ccf4afb24"
+	},
+	"engine": {
+		"sha256": null
+	},
+	"concurrency": 2,
+	"orderSeed": "mock-screen-0.8.0-p2",
+	"criteria": {
+		"path": "configs/screen-080-criteria.md",
+		"sha256": "64e2f235c3103e11ee61fa516aa6502b2c43fc01e69d04d4988a5ecb84b45c7f"
+	}
+}

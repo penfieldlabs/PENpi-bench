@@ -1,0 +1,56 @@
+{
+	"name": "gate-0.9.0-v3-hard",
+	"description": "The 0.9.0 gate's v3-hard, all 4 sessions, on DeepSeek V4.1 Flash through OpenRouter pinned to Pearl Research fp8 with no fallbacks (configs/models.openrouter-deepseek-pearl-research-fp8.json, Pi's minimal thinking sent as reasoning effort low, the instruction sent as system): two arms, the PENpi 0.9.0 release candidate on upstream Pi v1.6.0, counting on the gate model's own tokenizer (its file placed from --tokenizer-dir), and the PENpi 0.8.0 reference (f8c2cc599) on upstream Pi v1.5.1, no stock arm, concurrency 2. Read with the other two sets by src/gate080.ts (--decision configs/decision-gate-090.json, --counting-path exact) under configs/gate-090-criteria.md; run only by scripts/gate-090.mjs, which also runs the paired rule's reruns and retries under this profile (reruns \"subset\": --sessions and --arms, each a subset of what it registers). Pass --agent candidate=<build>, --agent reference=<build> (both from `cli.ts build` of this profile's commits), --tokenizer-dir <a folder holding the pinned file>, --key-file <the key, mode 0600> and --scratch <a new empty folder>.",
+	"paid": true,
+	"models": "configs/models.openrouter-deepseek-pearl-research-fp8.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"candidate",
+		"reference"
+	],
+	"sessions": "all",
+	"agents": {
+		"candidate": {
+			"commit": "a92e0ed52bdd4d7649a495896dbcb9415cd57b73",
+			"note": "the PENpi 0.9.0 release candidate (feat/tokenizers)",
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": "f8c2cc59963fb7952fb55eb5e3ee7b669d1e8645",
+			"note": "PENpi 0.8.0 (f8c2cc599, the 0.8.0 gate's candidate, which passed it), on upstream Pi v1.5.1",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-gate-090.json",
+	"decisionSha256": "0345abe8f83da95d64485dd55a921ce49d415d1b3f3c83ea09401781f973a34e",
+	"criteria": {
+		"path": "configs/gate-090-criteria.md",
+		"sha256": "390f84f899d98491654fbb5507e965e224c46862d45c68a844df13c76fb66f2c"
+	},
+	"taskset": {
+		"path": "taskset/taskset-v3-hard.json",
+		"sha256": "d46cc29afb964175a8a66cb1c3e3ae2d4e2c8095b29fe671d9c5edcf3c589022"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's and the reference's engines are their builds' engine-only entries, pinned by their agents' commits."
+	},
+	"tokenizerFiles": {
+		"arms": [
+			"candidate"
+		],
+		"pins": [
+			{
+				"sha256": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b",
+				"size": 6367257
+			}
+		]
+	},
+	"concurrency": 2,
+	"orderSeed": "gate-0.9.0-v3-hard",
+	"reruns": "subset"
+}

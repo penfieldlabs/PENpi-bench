@@ -1,0 +1,43 @@
+{
+	"name": "penpi-0100-heldout-matched",
+	"description": "PENpi 0.10.0 Phase A held-out matched-length head-to-head study: upstream stock Pi v1.6.0 (faac585884ae) vs. PENpi 0.10.0 (d4668bf9343b) on a fresh never-before-run 30-session seed (penpi-0100-public-heldout) with matched fixed filler length (35 filler steps in both arms, minFillerEvents: 2).",
+	"paid": true,
+	"models": "configs/models.openrouter-deepseek-pearl-research-fp4.json",
+	"arms": "configs/arms-release-gate-r2.json",
+	"armIds": [
+		"stock",
+		"candidate"
+	],
+	"sessions": "all",
+	"agents": {
+		"stock": {
+			"commit": "faac585884ae2c013a6b1400f3e9e77f10b34bac",
+			"note": "upstream Pi v1.6.0, the commit PENpi 0.10.0 is based on",
+			"build": {
+				"kind": "pi-release",
+				"version": "1.6.0"
+			}
+		},
+		"candidate": {
+			"commit": "d4668bf9343b83ca10aafa2eb76305bbb56057f9",
+			"note": "PENpi 0.10.0 final Phase B verified commit (branch 0.10.0 @ d4668bf93)",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/decision-0100-heldout.json",
+	"decisionSha256": "bf1ad971cbcd684b2e7f457e64f39566932e02781855c1f722212a0022643218",
+	"taskset": {
+		"path": "taskset/taskset-0100-heldout.json",
+		"sha256": "3fd179787727f02f36b74397393dfab5908b826ee0ec1ab6d35e020202f39a48"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). Candidate uses its build's built-in engine-only entry."
+	},
+	"fixedFillerSteps": 35,
+	"minFillerEvents": 2,
+	"concurrency": 2,
+	"orderSeed": "penpi-0.10.0-heldout-matched"
+}

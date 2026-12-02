@@ -1,0 +1,39 @@
+{
+	"name": "release-gate-high",
+	"description": "Optional high-thinking pair of the release gate (the release owner decides on cost at RC time): candidate-high against stock-high, sessions s01-s10 as 10 interleaved pairs, thinking high; same builds and pins as release-gate. Decided by configs/decision-high.json. The candidate's engine is loaded from its checkout with -e .pi/extensions/penpi/engine-only.ts (the engine without Penfield memory or MCP; --no-extensions keeps everything else off), with PENPI_ENGINE_LOG set per unit; a candidate unit with no engine.log or no cut entries is invalid.",
+	"paid": true,
+	"models": "configs/models.openrouter-glm.json",
+	"arms": "configs/arms.json",
+	"armIds": [
+		"stock-high",
+		"candidate-high"
+	],
+	"sessions": "s01,s02,s03,s04,s05,s06,s07,s08,s09,s10",
+	"agents": {
+		"stock": {
+			"commit": "abe508e1b89912adde45528136c3221eb69acdd7",
+			"note": "upstream Pi v1.1.0, the commit PENpi 0.5.0 is based on"
+		},
+		"candidate": {
+			"commit": "b5211ed48d8db17129da9683061b011b4d3a9ed0",
+			"note": "the PENpi 0.5.0 release candidate (RC5)"
+		}
+	},
+	"decision": "configs/decision-high.json",
+	"decisionSha256": "9e38d033b95d8f330790951bdc3dadfe3126c2af2b3c3b322faa4a4006ffe20c",
+	"taskset": {
+		"path": "taskset/taskset.json",
+		"sha256": "1238d6b1d0653690dc947c5a064a2c2b97d5c874c2037eb168158454277e6bdf"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's engine is its build's engine-only entry, pinned by agents.candidate.commit."
+	},
+	"tokenizer": {
+		"repo": "zai-org/GLM-5.3-Flash",
+		"revision": "91b69215804f2d2036a8867f6ce44848e278dcda",
+		"tokenizerJsonSha256": "19e773648cb4e65de8660ea6365e10acca112d42a854923df93db4a6f333a82d"
+	},
+	"concurrency": 2,
+	"orderSeed": "release-gate-0.5.0-high"
+}

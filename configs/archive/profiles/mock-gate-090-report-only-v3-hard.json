@@ -1,0 +1,30 @@
+{
+	"name": "mock-gate-0.9.0-report-only-v3-hard",
+	"description": "Free dry run of the 0.9.0 gate's report-only arm on v3-hard, on the local mock model (configs/models.mock-gate-090.json), with the report-only build given with --agent report-only=<build>. Run by scripts/gate-090.mjs --mock --report-only.",
+	"paid": false,
+	"models": "configs/archive/models.mock-gate-090.json",
+	"arms": "configs/archive/arms-gate-090-report-only.json",
+	"armIds": [
+		"report-only"
+	],
+	"sessions": "all",
+	"agents": {
+		"report-only": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-gate-090.json",
+	"taskset": {
+		"path": "taskset/taskset-v3-hard.json",
+		"sha256": "d46cc29afb964175a8a66cb1c3e3ae2d4e2c8095b29fe671d9c5edcf3c589022"
+	},
+	"engine": {
+		"sha256": null
+	},
+	"concurrency": 2,
+	"orderSeed": "mock-gate-0.9.0-report-only-v3-hard",
+	"reruns": "subset"
+}

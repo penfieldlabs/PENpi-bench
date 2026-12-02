@@ -1,0 +1,25 @@
+{
+	"name": "penpi-bench",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Benchmark of a coding agent with and without a context engine, on long sessions that force context cuts: fact recall, task success and rule compliance after content leaves the window, with billed cost.",
+	"license": "MIT",
+	"engines": { "node": ">=22.19.0" },
+	"scripts": {
+		"bench": "node src/cli.ts run --profile configs/profiles/penpi-0100-vs-stock.json",
+		"gate": "node src/cli.ts gate",
+		"mock": "scripts/mock.sh",
+		"check": "node src/cli.ts check",
+		"estimate": "node src/cli.ts estimate",
+		"rebuild": "node src/cli.ts rebuild",
+		"test": "node --test test/*.test.ts",
+		"typecheck": "tsc -p tsconfig.json",
+		"taskset": "node src/taskgen.ts --seed e4-v1 --sessions 30 --out taskset/taskset.json --measure",
+		"secrets": "scripts/secrets-scan.sh"
+	},
+	"devDependencies": {
+		"@types/node": "22.19.19",
+		"typescript": "7.0.2"
+	}
+}

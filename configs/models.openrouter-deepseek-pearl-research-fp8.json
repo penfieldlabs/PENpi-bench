@@ -1,0 +1,110 @@
+{
+	"name": "openrouter-deepseek-v4.1-flash-pearl-research-fp8",
+	"description": "DeepSeek V4.1 Flash 1017 through OpenRouter, for the 0.9.0 gate: as configs/models.openrouter-deepseek-morph-fp8.json in every respect but the upstream, pinned to Pearl Research (pearl-research/fp8, fp8) with no fallbacks. Every request goes through the unit's billing proxy, which holds the key, refuses a provider block other than the pin, and records OpenRouter's generation id; the billed cost and the serving provider come from OpenRouter's generation records, and a request served by another provider makes the unit invalid. ds-200k and ds-1m, the windows, the output limit and the thinking map are the Morph file's.",
+	"requiredEnv": [
+		"OPENROUTER_API_KEY"
+	],
+	"billing": {
+		"kind": "openrouter",
+		"upstream": "https://openrouter.ai/api/v1",
+		"provider": "Pearl Research",
+		"keyEnv": "OPENROUTER_API_KEY"
+	},
+	"piModelsJson": {
+		"providers": {
+			"ds-200k": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$OPENROUTER_API_KEY",
+				"models": [
+					{
+						"id": "deepseek/deepseek-v4.1-flash-1017",
+						"name": "DeepSeek V4.1 Flash 1017 on Pearl Research fp8 (200k declared)",
+						"reasoning": true,
+						"thinkingLevelMap": {
+							"minimal": "low"
+						},
+						"input": [
+							"text"
+						],
+						"contextWindow": 200000,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.05,
+							"output": 0.3,
+							"cacheRead": 0.003,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"openRouterRouting": {
+								"order": [
+									"pearl-research/fp8"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				]
+			},
+			"ds-1m": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$OPENROUTER_API_KEY",
+				"models": [
+					{
+						"id": "deepseek/deepseek-v4.1-flash-1017",
+						"name": "DeepSeek V4.1 Flash 1017 on Pearl Research fp8 (1M)",
+						"reasoning": true,
+						"thinkingLevelMap": {
+							"minimal": "low"
+						},
+						"input": [
+							"text"
+						],
+						"contextWindow": 1048576,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.05,
+							"output": 0.3,
+							"cacheRead": 0.003,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"openRouterRouting": {
+								"order": [
+									"pearl-research/fp8"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				]
+			}
+		}
+	},
+	"roles": {
+		"primary": {
+			"provider": "ds-200k",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "minimal"
+		},
+		"primaryHigh": {
+			"provider": "ds-200k",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "high"
+		},
+		"long": {
+			"provider": "ds-1m",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "minimal"
+		}
+	},
+	"promptTimeoutMs": 900000,
+	"notes": [
+		"cost: Pearl Research's endpoint price for pearl-research/fp8 on OpenRouter on 2026-11-26 (USD per million tokens: input 0.05, output 0.3, cache read 0.003; GET /api/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints). Pi computes piCostUsd from it; costUsd is what OpenRouter billed.",
+		"Endpoint facts checked 2026-11-26 from the same list: context 1,048,576; max completion 943,718; supports tools, tool_choice, reasoning, reasoning_effort, max_tokens; implicit caching supported; uptime 100% over the last day.",
+		"maxTokens 16,384 is the output limit per response, as in the Morph file and the 0.8.0 gate."
+	]
+}

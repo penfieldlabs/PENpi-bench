@@ -1,0 +1,54 @@
+{
+	"name": "release-gate-0.7.0",
+	"description": "The 0.7.0 release gate: three agent builds in one run, every session interleaved across all three. stock = upstream Pi v1.5.0 (f9a263655), the release PENpi 0.7.0 is based on, built by `cli.ts build` (scripts/build-pi.sh, the release's own model data); candidate = the PENpi 0.7.0 release candidate with its built-in engine on shipping defaults (b93bca2c5, release/v0.7.0 on the clean main, version 0.7.0); reference = PENpi 0.6.1 (5decde4ba, the public v0.6.1), configured exactly as the candidate, its build recorded the same way. Unchanged from the 0.6.0 gate: the model (GLM-5.3-Flash via OpenRouter, provider pinned to StreamLake, thinking minimal), Pi's retry setting, task set v2, all 30 sessions, the order seed, concurrency 2. Arms: configs/arms-release-gate-070.json (the r2 arms plus reference). Rules: decision version 4, amendment 1 (configs/decision-v4.1.json: the fixed floor against this run's reference arm, f05 back in; REFERENCE DRIFT against the stored r2 floor; the ship gate unchanged). Units run isolated (docs/isolation.md); pass --scratch <a new empty folder>. Before the run: build all three agents with `node src/cli.ts build --profile configs/profiles/release-gate-070.json --out <dir> --source candidate=<PENpi repo> --source reference=<PENpi repo>`, then run, as the bench user (never root), with --agent stock=<dir>/stock-<commit> --agent candidate=<dir>/candidate-<commit> --agent reference=<dir>/reference-<commit> --key-file <the key, mode 0600> --reference-runs <the folder holding release-gate-0.5.0-rc5-r2> (REFERENCE DRIFT's stored run; units get it hidden).",
+	"paid": true,
+	"models": "configs/models.openrouter-glm.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"stock",
+		"candidate",
+		"reference"
+	],
+	"sessions": "all",
+	"agents": {
+		"stock": {
+			"commit": "f9a26365568127461c47a07a37dcb42c140a3ac5",
+			"note": "upstream Pi v1.5.0, the release PENpi 0.7.0 is based on",
+			"build": {
+				"kind": "pi-release",
+				"version": "1.5.0"
+			}
+		},
+		"candidate": {
+			"commit": "b93bca2c500a99a5318cbbb0e7d1c42f90d939bd",
+			"note": "the PENpi 0.7.0 release candidate: release/v0.7.0 moved onto the clean main (tree f63179d176850ce32015b76a305ef3b15d4364fd)",
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": "5decde4ba38d90f4f7a25196d03485143808ac89",
+			"note": "PENpi 0.6.1, the public v0.6.1 (the tag's commit) and main",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/decision-v4.1.json",
+	"decisionSha256": "61751cb7d49c73946a6972d5ae7478b58fea1d4082826b41e58480e637bbff56",
+	"taskset": {
+		"path": "taskset/taskset-v2.json",
+		"sha256": "248c8f09c455d2ccf2c9664017bdfb7214c284459de1e668862e3e9ccf4afb24"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's and the reference's engines are their builds' engine-only entries, pinned by their agents' commits."
+	},
+	"tokenizer": {
+		"repo": "zai-org/GLM-5.3-Flash",
+		"revision": "91b69215804f2d2036a8867f6ce44848e278dcda",
+		"tokenizerJsonSha256": "19e773648cb4e65de8660ea6365e10acca112d42a854923df93db4a6f333a82d"
+	},
+	"concurrency": 2,
+	"orderSeed": "release-gate-0.5.0"
+}

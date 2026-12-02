@@ -1,0 +1,21 @@
+{
+	"notes": [
+		"Pre-registered rules of the optional D15 A/B (profile d15-ab): two engine arms that differ only in reasoningOnlyContinuation, answer (the new message) against continue (the previous one), same run, thinking high. The primary outcome is descriptive: per filler step, what follows each reasoning-only length stop (tool use, answer, another length stop, error or abort, nothing), in the summary's length-stop table. The gate below asks only that the new message is not worse than the old on facts, tasks and compliance."
+	],
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"shipGate": {
+		"treatment": "engine-d15-answer",
+		"baseline": "engine-d15-continue",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		}
+	},
+	"comparisons": []
+}

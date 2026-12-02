@@ -1,0 +1,32 @@
+{
+	"notes": [
+		"Decision version 2 (R4, from the reviewer's RC review of 2026-10-19). For runs that start after it is committed; decision-high.json stays frozen, and a completed run is never re-judged under this file (only shown beside it as a sensitivity note).",
+		"Changes from decision-high.json: (1) timeouts by cause: a probe that timed out while the model was still generating (its last request had a response) scores a miss or a failure for that arm and the unit stays valid; a provider error, an abort, no request, or a timeout with no response keeps the unit invalid and drops the pair; filler timeouts stay a D15 outcome unless the unit misses its filler target, which keeps it invalid. (2) Task success: at most 5 points below the baseline (point estimate) and the 95% interval of the difference not entirely below 0, like compliance. (3) Summarization: unmatched proxy requests stay the method of record, plus a content check (any candidate request whose body carried one of Pi's summarization or branch-summary prompts fails the gate, however it was matched; a unit whose proxy did not scan bodies fails it too), an allowlist of auxiliary request kinds written here before the run (each with the body marker the proxy flags; none for PENpi 0.5.0, whose engine makes no request outside the session), and the breakdown of every unmatched request in every report.",
+		"Everything else as in decision-high.json."
+	],
+	"version": 2,
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"reportOnly": true,
+	"timeouts": "by-cause",
+	"shipGate": {
+		"treatment": "candidate-high",
+		"baseline": "stock-high",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		},
+		"noSummarization": true,
+		"taskMargin": 0.05,
+		"summarization": {
+			"contentCheck": true,
+			"auxiliary": []
+		}
+	},
+	"comparisons": []
+}

@@ -1,0 +1,64 @@
+{
+	"name": "openrouter-screen080-muse-spark-1.3",
+	"description": "The 0.8.0 model screen only (report only, not a gate; configs/screen-080-criteria.md): Muse Spark 1.3 Contributor (meta/muse-spark-1.3-contributor) through OpenRouter, upstream pinned to Meta (meta) with no fallbacks, as the gates pin theirs: every request goes through the unit's billing proxy, which holds the key and records OpenRouter's generation id; the billed cost and the serving provider come from OpenRouter's generation records, and a request served by another provider makes the unit invalid. screen-200k declares a 200,000-token window (the endpoint accepts 1,048,576), so every arm plans for the same window as in the gates and stock Pi compacts at 200,000 - 16,384. Thinking: reasoning_effort supported and reasoning mandatory (efforts max, xhigh, high, medium, low, minimal; default medium); minimal is the lowest, sent as reasoning.effort minimal. Meta is its only endpoint; the endpoint is moderated.",
+	"requiredEnv": [
+		"OPENROUTER_API_KEY"
+	],
+	"billing": {
+		"kind": "openrouter",
+		"upstream": "https://openrouter.ai/api/v1",
+		"provider": "Meta",
+		"keyEnv": "OPENROUTER_API_KEY"
+	},
+	"piModelsJson": {
+		"providers": {
+			"screen-200k": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$OPENROUTER_API_KEY",
+				"models": [
+					{
+						"id": "meta/muse-spark-1.3-contributor",
+						"name": "Muse Spark 1.3 Contributor on Meta (200k declared)",
+						"reasoning": true,
+						"input": [
+							"text"
+						],
+						"contextWindow": 200000,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.1,
+							"output": 0.2,
+							"cacheRead": 0.002,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"thinkingFormat": "openrouter",
+							"openRouterRouting": {
+								"order": [
+									"meta"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				]
+			}
+		}
+	},
+	"roles": {
+		"primary": {
+			"provider": "screen-200k",
+			"model": "meta/muse-spark-1.3-contributor",
+			"thinking": "minimal"
+		}
+	},
+	"promptTimeoutMs": 900000,
+	"notes": [
+		"cost: Meta's endpoint price for meta on OpenRouter on 2026-11-09 (USD per million tokens: input 0.1, output 0.2, cache read 0.002). Pi computes piCostUsd from it; costUsd is what OpenRouter billed.",
+		"maxTokens 16,384 is the output limit per response for every arm, as in the gates (the endpoint allows 943,718).",
+		"Endpoint facts checked 2026-11-09 from GET /api/v1/models/meta/muse-spark-1.3-contributor/endpoints: Meta meta, quantization unknown, context 1,048,576; supports tools, tool_choice and reasoning, reasoning_effort; bills cache reads.",
+		"What is sent for thinking: compat.thinkingFormat openrouter, so every request carries reasoning: { effort: \"minimal\" } (Pi's minimal, unmapped)."
+	]
+}

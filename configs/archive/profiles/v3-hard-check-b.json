@@ -1,0 +1,36 @@
+{
+	"name": "v3-hard-check-b",
+	"description": "The v3-hard check on DeepSeek, part b (reference): task set v3-hard, its 4 sessions, concurrency 2, on DeepSeek as in the 0.7.0 run (configs/models.openrouter-deepseek-morph-fp8.json), the 0.7.0 builds. Part a (stock and candidate) runs first and part b (the reference) last, as the criteria (configs/v3-hard-check-criteria.md, pinned) say; the two together are capped at $1.47. Report only. Run with --agent <arm>=<build> for its arms, --key-file <the key, mode 0600> and --scratch <a new empty folder>.",
+	"paid": true,
+	"models": "configs/archive/models.openrouter-deepseek-morph-fp8.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"reference"
+	],
+	"sessions": "all",
+	"agents": {
+		"reference": {
+			"commit": "5decde4ba38d90f4f7a25196d03485143808ac89",
+			"note": "PENpi 0.6.1, the public v0.6.1 (the tag's commit) and main",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"taskset": {
+		"path": "taskset/taskset-v3-hard.json",
+		"sha256": "d46cc29afb964175a8a66cb1c3e3ae2d4e2c8095b29fe671d9c5edcf3c589022"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). The candidate's and the reference's engines are their builds' engine-only entries, pinned by their agents' commits."
+	},
+	"concurrency": 2,
+	"decision": "configs/archive/decision-v3-hard-check.json",
+	"decisionSha256": "77184724dde3c4cd57faebae384f52b166dbe824e8b19899f7b9a88a1833b075",
+	"criteria": {
+		"path": "configs/v3-hard-check-criteria.md",
+		"sha256": "738db9f636eb53275c13d81954a4fbb341dbfe37f87f984cee655a6aac9c41bc"
+	},
+	"orderSeed": "v3-hard-check-b"
+}

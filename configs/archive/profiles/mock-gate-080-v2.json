@@ -1,0 +1,36 @@
+{
+	"name": "mock-gate-0.8.0-v2",
+	"description": "Free dry run of the 0.8.0 gate's v2, all 30 sessions on the local mock model, with the gate's two arms and builds: candidate = PENpi 0.8.0 (f8c2cc599), reference = PENpi 0.7.0 (b93bca2c5), both given with --agent; the gate's decision file. Run by scripts/gate-080.mjs --mock with the other two sets. The numbers exercise the harness, the records, the gate reader and the driver; they say nothing about real models.",
+	"paid": false,
+	"models": "configs/models.mock.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"candidate",
+		"reference"
+	],
+	"sessions": "all",
+	"agents": {
+		"candidate": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/archive/decision-gate-080.json",
+	"taskset": {
+		"path": "taskset/taskset-v2.json",
+		"sha256": "248c8f09c455d2ccf2c9664017bdfb7214c284459de1e668862e3e9ccf4afb24"
+	},
+	"engine": {
+		"sha256": null
+	},
+	"concurrency": 2,
+	"orderSeed": "mock-gate-0.8.0-v2"
+}

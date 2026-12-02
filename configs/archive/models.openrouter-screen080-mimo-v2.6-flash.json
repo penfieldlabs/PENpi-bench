@@ -1,0 +1,67 @@
+{
+	"name": "openrouter-screen080-mimo-v2.6-flash",
+	"description": "The 0.8.0 model screen only (report only, not a gate; configs/screen-080-criteria.md): MiMo-V2.6-Flash (xiaomi/mimo-v2.6-flash) through OpenRouter, upstream pinned to GMICloud (gmicloud/bf16) with no fallbacks, as the gates pin theirs: every request goes through the unit's billing proxy, which holds the key and records OpenRouter's generation id; the billed cost and the serving provider come from OpenRouter's generation records, and a request served by another provider makes the unit invalid. screen-200k declares a 200,000-token window (the endpoint accepts 1,050,000), so every arm plans for the same window as in the gates and stock Pi compacts at 200,000 - 16,384. Thinking: reasoning on/off only on this endpoint (no reasoning_effort; not mandatory); Pi's minimal is sent as reasoning.effort low, which OpenRouter maps onto the toggle. Of its 7 endpoints, the lowest cost for a cache-heavy agent run: Darkbloom fp4 is cheaper on input (0.10) but bills cache reads at 0.05, 20 times more; the others cost 25% more on input.",
+	"requiredEnv": [
+		"OPENROUTER_API_KEY"
+	],
+	"billing": {
+		"kind": "openrouter",
+		"upstream": "https://openrouter.ai/api/v1",
+		"provider": "GMICloud",
+		"keyEnv": "OPENROUTER_API_KEY"
+	},
+	"piModelsJson": {
+		"providers": {
+			"screen-200k": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$OPENROUTER_API_KEY",
+				"models": [
+					{
+						"id": "xiaomi/mimo-v2.6-flash",
+						"name": "MiMo-V2.6-Flash on GMICloud (200k declared)",
+						"reasoning": true,
+						"thinkingLevelMap": {
+							"minimal": "low"
+						},
+						"input": [
+							"text"
+						],
+						"contextWindow": 200000,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.112,
+							"output": 0.224,
+							"cacheRead": 0.0024,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"thinkingFormat": "openrouter",
+							"openRouterRouting": {
+								"order": [
+									"gmicloud/bf16"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				]
+			}
+		}
+	},
+	"roles": {
+		"primary": {
+			"provider": "screen-200k",
+			"model": "xiaomi/mimo-v2.6-flash",
+			"thinking": "minimal"
+		}
+	},
+	"promptTimeoutMs": 900000,
+	"notes": [
+		"cost: GMICloud's endpoint price for gmicloud/bf16 on OpenRouter on 2026-11-09 (USD per million tokens: input 0.112, output 0.224, cache read 0.0024). Pi computes piCostUsd from it; costUsd is what OpenRouter billed.",
+		"maxTokens 16,384 is the output limit per response for every arm, as in the gates (the endpoint allows 945,000).",
+		"Endpoint facts checked 2026-11-09 from GET /api/v1/models/xiaomi/mimo-v2.6-flash/endpoints: GMICloud gmicloud/bf16, quantization bf16, context 1,050,000; supports tools, tool_choice and reasoning; bills cache reads.",
+		"What is sent for thinking: compat.thinkingFormat openrouter, so every request carries reasoning: { effort: \"low\" } (Pi's minimal mapped by thinkingLevelMap)."
+	]
+}

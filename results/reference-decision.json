@@ -1,0 +1,19 @@
+{
+	"notes": [
+		"The decision rules the published reference runs were judged by (results/README.md). Arm ids are those of the reference runs: A = stock Pi, S = the engine as it ships (pin on, notice off, 200k ceiling). The confirmation run had arm S only; its baseline A comes from an earlier run (rebuild with --baseline-run), so that comparison is not same-day. The release gate (configs/decision.json) runs both arms in one run.",
+		"notice and ceiling: the rules of the first experiment (arm ids Cp/Bp and D/E/F); NOT EVALUATED for runs without those arms."
+	],
+	"confidence": 0.95,
+	"minValidFraction": 0.9,
+	"shipGate": {
+		"treatment": "S",
+		"baseline": "A",
+		"factMetric": "exact",
+		"taskMargin": 0.05,
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": { "reading": "module", "margin": 0.05 }
+	},
+	"notice": { "on": "Cp", "off": "Bp", "minGain": 0.02, "tie": 0.02 },
+	"ceiling": { "arms": [ { "arm": "D", "ceiling": 100000 }, { "arm": "E", "ceiling": 200000 }, { "arm": "F", "ceiling": 400000 } ], "within": 0.02 }
+}

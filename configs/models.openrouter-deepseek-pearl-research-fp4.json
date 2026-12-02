@@ -1,0 +1,108 @@
+{
+	"name": "openrouter-deepseek-v4.1-flash-pearl-research-fp4",
+	"description": "DeepSeek V4.1 Flash 1017 through OpenRouter pinned to Pearl Research (pearl-research/fp4) with no fallbacks. Pearl Research replaced its earlier pearl-research/fp8 endpoint with pearl-research/fp4 (checked 2026-12-01). Every request goes through the unit's billing proxy, which holds the key, refuses any provider block other than the pin, and records OpenRouter's generation id; billed cost and serving provider come from OpenRouter's generation records.",
+	"requiredEnv": [
+		"OPENROUTER_API_KEY"
+	],
+	"billing": {
+		"kind": "openrouter",
+		"upstream": "https://openrouter.ai/api/v1",
+		"provider": "Pearl Research",
+		"keyEnv": "OPENROUTER_API_KEY"
+	},
+	"piModelsJson": {
+		"providers": {
+			"ds-200k": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$OPENROUTER_API_KEY",
+				"models": [
+					{
+						"id": "deepseek/deepseek-v4.1-flash-1017",
+						"name": "DeepSeek V4.1 Flash 1017 on Pearl Research fp4 (200k declared)",
+						"reasoning": true,
+						"thinkingLevelMap": {
+							"minimal": "low"
+						},
+						"input": [
+							"text"
+						],
+						"contextWindow": 200000,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.06,
+							"output": 0.3,
+							"cacheRead": 0.003,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"openRouterRouting": {
+								"order": [
+									"pearl-research/fp4"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				]
+			},
+			"ds-1m": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$OPENROUTER_API_KEY",
+				"models": [
+					{
+						"id": "deepseek/deepseek-v4.1-flash-1017",
+						"name": "DeepSeek V4.1 Flash 1017 on Pearl Research fp4 (1M)",
+						"reasoning": true,
+						"thinkingLevelMap": {
+							"minimal": "low"
+						},
+						"input": [
+							"text"
+						],
+						"contextWindow": 1048576,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.06,
+							"output": 0.3,
+							"cacheRead": 0.003,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"openRouterRouting": {
+								"order": [
+									"pearl-research/fp4"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				]
+			}
+		}
+	},
+	"roles": {
+		"primary": {
+			"provider": "ds-200k",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "minimal"
+		},
+		"primaryHigh": {
+			"provider": "ds-200k",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "high"
+		},
+		"long": {
+			"provider": "ds-1m",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "minimal"
+		}
+	},
+	"promptTimeoutMs": 900000,
+	"notes": [
+		"cost: Pearl Research's endpoint price for pearl-research/fp4 on OpenRouter on 2026-12-01 (USD per million tokens: input 0.06, output 0.3, cache read 0.003; GET /api/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints)."
+	]
+}

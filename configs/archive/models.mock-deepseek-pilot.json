@@ -1,0 +1,115 @@
+{
+	"name": "mock-deepseek-pilot",
+	"description": "Free dry run of the DeepSeek pilot (configs/profiles/pilot-deepseek-*.json): the pilot's model definition exactly (id, reasoning on, thinkingLevelMap minimal -> low, the 200k declared window, maxTokens 16,384), served by the local mock model (mock/server.ts) through the unit's key-holding proxy, pinned to the mock's endpoint. The numbers say nothing about the real model; the run shows the harness passes the requests Pi builds for this model definition.",
+	"requiredEnv": [
+		"BENCH_MOCK_BASE_URL",
+		"BENCH_MOCK_KEY"
+	],
+	"billing": {
+		"kind": "openrouter",
+		"upstream": "${BENCH_MOCK_BASE_URL}",
+		"provider": "Mock",
+		"keyEnv": "BENCH_MOCK_KEY"
+	},
+	"piModelsJson": {
+		"providers": {
+			"ds-200k": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$BENCH_MOCK_KEY",
+				"models": [
+					{
+						"id": "deepseek/deepseek-v4.1-flash-1017",
+						"name": "DeepSeek V4.1 Flash 1017 on Mock unknown (200k declared)",
+						"reasoning": true,
+						"thinkingLevelMap": {
+							"minimal": "low"
+						},
+						"input": [
+							"text"
+						],
+						"contextWindow": 200000,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.15,
+							"output": 0.5,
+							"cacheRead": 0.03,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"openRouterRouting": {
+								"order": [
+									"mock"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				],
+				"headers": {
+					"X-Bench-Unit": "${BENCH_UNIT_ID}"
+				}
+			},
+			"ds-1m": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$BENCH_MOCK_KEY",
+				"models": [
+					{
+						"id": "deepseek/deepseek-v4.1-flash-1017",
+						"name": "DeepSeek V4.1 Flash 1017 on Mock unknown (1M)",
+						"reasoning": true,
+						"thinkingLevelMap": {
+							"minimal": "low"
+						},
+						"input": [
+							"text"
+						],
+						"contextWindow": 1048576,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.15,
+							"output": 0.5,
+							"cacheRead": 0.03,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"openRouterRouting": {
+								"order": [
+									"mock"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				],
+				"headers": {
+					"X-Bench-Unit": "${BENCH_UNIT_ID}"
+				}
+			}
+		}
+	},
+	"roles": {
+		"primary": {
+			"provider": "ds-200k",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "minimal"
+		},
+		"primaryHigh": {
+			"provider": "ds-200k",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "high"
+		},
+		"long": {
+			"provider": "ds-1m",
+			"model": "deepseek/deepseek-v4.1-flash-1017",
+			"thinking": "minimal"
+		}
+	},
+	"promptTimeoutMs": 600000,
+	"notes": [
+		"prices: the mock's own (configs/models.mock.json); the mock bills 1.5x them."
+	]
+}

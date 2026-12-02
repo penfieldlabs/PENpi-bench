@@ -1,0 +1,44 @@
+{
+	"name": "mock-0.7.0",
+	"description": "Free dry run of the 0.7.0 release gate (configs/profiles/release-gate-070.json) on the local mock model: the gate's three arms (stock on Pi v1.5.0, the 0.7.0 candidate and the 0.6.1 reference, both with their built-in engines), its arms file and retry setting, its decision file (version 4, amendment 1), task set v2, all 30 sessions. scripts/mock.sh --profile configs/profiles/mock-070.json --agent stock=<pi 1.5.0> --agent candidate=<PENpi checkout> --agent reference=<PENpi 0.6.1 checkout> --scratch <new folder> --reference-runs <the folder holding release-gate-0.5.0-rc5-r2> (REFERENCE DRIFT does not apply on the mock model, so the run reads without it too). As the bench user, never root; mock.sh gives the harness the mock key by file. The numbers exercise the harness and the rules; they say nothing about real models.",
+	"paid": false,
+	"models": "configs/models.mock.json",
+	"arms": "configs/archive/arms-release-gate-070.json",
+	"armIds": [
+		"stock",
+		"candidate",
+		"reference"
+	],
+	"sessions": "all",
+	"agents": {
+		"stock": {
+			"commit": null,
+			"build": {
+				"kind": "pi-release",
+				"version": "1.5.0"
+			}
+		},
+		"candidate": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		},
+		"reference": {
+			"commit": null,
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/decision-v4.1.json",
+	"taskset": {
+		"path": "taskset/taskset-v2.json",
+		"sha256": "248c8f09c455d2ccf2c9664017bdfb7214c284459de1e668862e3e9ccf4afb24"
+	},
+	"engine": {
+		"sha256": null
+	},
+	"concurrency": 2,
+	"orderSeed": "release-gate-0.5.0"
+}

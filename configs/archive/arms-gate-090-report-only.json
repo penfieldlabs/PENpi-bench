@@ -1,0 +1,40 @@
+{
+	"description": "The 0.9.0 gate's report-only arm alone: configs/arms-release-gate-070.json's common settings (cache warming off, Pi's retry setting) unchanged, and one arm, report-only (agent \"report-only\"), configured as that file's candidate. ",
+	"common": {
+		"settings": {
+			"cacheWarming": "off",
+			"enableInstallTelemetry": false,
+			"quietStartup": true,
+			"retry": {
+				"maxRetries": 8,
+				"baseDelayMs": 2000,
+				"maxAgentDelayMs": 30000
+			}
+		},
+		"piArgs": [],
+		"why": {
+			"cacheWarming": "Pi's default sends background cache-refresh requests: upstream Pi to v1.5.0 and PENpi to 0.7.0 warm while a run streams (\"streaming\"), upstream from v1.5.1 also for up to 30 minutes between runs (\"idle\"); PENpi from 0.8.0 follows upstream's \"idle\". They cost money, are not part of the session, and depend on timing; off in every arm so neither arm is billed for them.",
+			"enableInstallTelemetry": "Pi's default (true) sends an anonymous version ping after updates. Off: units run offline (PI_OFFLINE=1) and must not call anything but the model.",
+			"quietStartup": "Pi's default (false) prints a startup banner. Off in RPC mode; it never reaches the model.",
+			"retry": "Pi's default (3 retries, 2 s base, about 14 s in all) let a burst of four 429s from the provider end a probe and drop a pair (Oct 25 run, s05 and s23). 8 retries, 2 s base, 30 s cap (2, 4, 8, 16, 30, 30, 30, 30 s; about 150 s) in every arm; Pi drops failed attempts from the model's context, so only waiting changes. The same retry budget also covers stock's compaction summary calls on retryable errors."
+		}
+	},
+	"estimatorAssumes": {
+		"pin": true,
+		"notice": false
+	},
+	"arms": [
+		{
+			"id": "report-only",
+			"label": "PENpi 0.8.0's engine on upstream Pi v1.6.0 (report only): built-in engine on shipping defaults",
+			"modelRole": "primary",
+			"agent": "report-only",
+			"engine": {
+				"builtin": true,
+				"entry": ".pi/extensions/penpi/engine-only.ts"
+			},
+			"settings": {},
+			"why": "The 0.9.0 gate's report-only arm (configs/gate-090-criteria.md, \"The report-only arm\"): the upstream PR's head 0e38a2de9, PENpi 0.8.0's engine on upstream Pi v1.6.0, configured exactly as the candidate. Run only on a FAIL's sessions, on the review's call, one unit a session; never read by the verdict. For each reproduced candidate miss it shows whether the cause sits in upstream v1.6.0 (this arm misses too) or in PENpi's 0.9.0 changes (it doesn't)."
+		}
+	]
+}

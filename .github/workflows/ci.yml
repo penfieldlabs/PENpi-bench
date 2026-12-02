@@ -1,0 +1,75 @@
+# CI: typecheck, unit tests, and a mock-mode run. Mock mode only: no API key, nothing billed.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.19.0"
+      - name: bubblewrap for unit isolation (docs/isolation.md)
+        # Units and the task checker run in bwrap; Ubuntu 24.04 lets unprivileged user namespaces keep their capabilities
+        # only under an AppArmor profile, the one docs/isolation.md installs.
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q bubblewrap
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n}\n' | sudo tee /etc/apparmor.d/bwrap
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap
+          bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --unshare-user --disable-userns --cap-drop ALL --unshare-pid -- true
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: secrets scan (gitleaks + grep checks)
+        run: |
+          GITLEAKS_VERSION=8.30.1
+          work="$(mktemp -d)"
+          curl -sSfL -o "$work/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$work/checksums.txt" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          (cd "$work" && grep "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" checksums.txt | sha256sum -c --quiet -)
+          tar -xzf "$work/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -C "$work" gitleaks
+          REQUIRE_GITLEAKS=1 GITLEAKS="$work/gitleaks" scripts/secrets-scan.sh
+          rm -rf "$work"
+  mock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Upstream Pi v1.6.0 (the 0.10.0 stock), pinned in scripts/build-pi.sh. The mock run uses the stock arm only:
+    # the candidate arm needs a PENpi build, which this job does not make.
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.19.0"
+      - name: bubblewrap for unit isolation (docs/isolation.md)
+        # Units and the task checker run in bwrap; Ubuntu 24.04 lets unprivileged user namespaces keep their capabilities
+        # only under an AppArmor profile, the one docs/isolation.md installs.
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q bubblewrap
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n}\n' | sudo tee /etc/apparmor.d/bwrap
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap
+          bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --unshare-user --disable-userns --cap-drop ALL --unshare-pid -- true
+      - run: npm ci
+      - name: build the agent at the pinned commit
+        # The pinned commit with the v1.6.0 release's own model data (sha256-checked), built offline: no live catalog.
+        run: scripts/build-pi.sh pi 1.6.0
+      - name: mock run (stock arm, one session)
+        run: scripts/mock.sh --pi pi --arms stock --sessions s01 --run runs/ci-mock
+      - name: check the mock run
+        run: |
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("runs/ci-mock/units/stock/s01/result.json", "utf8"));
+            if (!r.valid) throw new Error("unit invalid: " + r.invalidReasons.join("; "));
+            if (r.totals.costSource !== "billed" || !r.totals.billing.complete) throw new Error("billing path not exercised");
+            console.log("mock unit valid; billed $" + r.totals.costUsd.toFixed(4) + " vs Pi-computed $" + r.totals.piCostUsd.toFixed(4));
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: ci-mock
+          path: runs/ci-mock

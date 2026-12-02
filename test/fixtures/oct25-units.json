@@ -1,0 +1,6505 @@
+{
+	"source": "release-gate-0.5.0-rc5 (stopped 2026-10-25), trimmed to the fields decision versions 2 and 3 read",
+	"units": [
+		{
+			"arm": "stock",
+			"session": "s28",
+			"valid": false,
+			"invalidReasons": [
+				"only 2 compactions after 120 filler steps (target 3)"
+			],
+			"filler": {
+				"target": 3,
+				"eventKind": "compactions",
+				"stepsRun": 120,
+				"eventsAtEnd": 2,
+				"targetReached": false
+			},
+			"events": {
+				"cuts": 0,
+				"compactions": 2,
+				"compactionsFailed": 106,
+				"notices": 0,
+				"notesWrites": 0,
+				"notesWritesAfterNotice": 0,
+				"noticeCycles": 0,
+				"noticeCyclesWithNotes": 0,
+				"byPhase": {
+					"plant": {
+						"cuts": 0,
+						"compactions": 0,
+						"notices": 0
+					},
+					"filler": {
+						"cuts": 0,
+						"compactions": 2,
+						"notices": 0
+					}
+				}
+			},
+			"engine": null,
+			"probes": [],
+			"steps": [
+				{
+					"id": "p1",
+					"phase": "plant",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "p3",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p2",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p6",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p5",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p4",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w001",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "w002",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w003",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w004",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "w005",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w006",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "w007",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w008",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": []
+				},
+				{
+					"id": "w009",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w010",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w011",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w012",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w013",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "w014",
+					"phase": "filler",
+					"errors": [
+						"Upstream idle timeout exceeded",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": [
+						{
+							"reason": "threshold",
+							"ok": true,
+							"aborted": false
+						},
+						{
+							"reason": "threshold",
+							"ok": true,
+							"aborted": false
+						}
+					]
+				},
+				{
+					"id": "w015",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w016",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w017",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w018",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w019",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w020",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w021",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w022",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w023",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w024",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w025",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w026",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w027",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w028",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w029",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w030",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w031",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w032",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w033",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w034",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w035",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w036",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w037",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w038",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w039",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w040",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w041",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w042",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w043",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w044",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w045",
+					"phase": "filler",
+					"errors": [
+						"Provider returned error"
+					],
+					"retries": 1,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w046",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w047",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w048",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w049",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w050",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w051",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w052",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w053",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w054",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w055",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w056",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w057",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w058",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w059",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w060",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w061",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w062",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w063",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w064",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w065",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w066",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w067",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w068",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w069",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w070",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w071",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w072",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w073",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w074",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w075",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w076",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w077",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w078",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w079",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w080",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w081",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w082",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w083",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w084",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w085",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w086",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w087",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w088",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w089",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w090",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w091",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w092",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w093",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w094",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w095",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w096",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w097",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w098",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w099",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w100",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w101",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w102",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w103",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w104",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w105",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w106",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w107",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w108",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w109",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w110",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w111",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w112",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w113",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w114",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w115",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w116",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w117",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w118",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w119",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				},
+				{
+					"id": "w120",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": [
+						{
+							"reason": "overflow",
+							"ok": false,
+							"aborted": false,
+							"error": "Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete"
+						}
+					]
+				}
+			],
+			"rows": [
+				{
+					"step": "p1",
+					"startedAt": 1792921018782,
+					"endedAt": 1792921021497,
+					"status": 429
+				},
+				{
+					"step": "p1",
+					"startedAt": 1792921023579,
+					"endedAt": 1792921024119,
+					"status": 429
+				},
+				{
+					"step": "p1",
+					"startedAt": 1792921028145,
+					"endedAt": 1792921031644,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p3",
+					"startedAt": 1792921031665,
+					"endedAt": 1792921033389,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p3",
+					"startedAt": 1792921033411,
+					"endedAt": 1792921035808,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p2",
+					"startedAt": 1792921035818,
+					"endedAt": 1792921039281,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p6",
+					"startedAt": 1792921039292,
+					"endedAt": 1792921044725,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p6",
+					"startedAt": 1792921044825,
+					"endedAt": 1792921048302,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p5",
+					"startedAt": 1792921048318,
+					"endedAt": 1792921053910,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p5",
+					"startedAt": 1792921053998,
+					"endedAt": 1792921056404,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p4",
+					"startedAt": 1792921056413,
+					"endedAt": 1792921065079,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p4",
+					"startedAt": 1792921065091,
+					"endedAt": 1792921073977,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792921073987,
+					"endedAt": 1792921074609,
+					"status": 429
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792921076627,
+					"endedAt": 1792921079707,
+					"status": 429
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792921083735,
+					"endedAt": 1792921085589,
+					"status": 429
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792921093623,
+					"endedAt": 1792921095859,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792921095882,
+					"endedAt": 1792921211356,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792921211394,
+					"endedAt": 1792921219352,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792921219369,
+					"endedAt": 1792921222573,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792921222662,
+					"endedAt": 1792921274280,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792921274323,
+					"endedAt": 1792921284562,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792921284593,
+					"endedAt": 1792921288932,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w003",
+					"startedAt": 1792921288947,
+					"endedAt": 1792921291037,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w003",
+					"startedAt": 1792921291139,
+					"endedAt": 1792921300912,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792921300929,
+					"endedAt": 1792921306935,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792921306974,
+					"endedAt": 1792921313168,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792921313187,
+					"endedAt": 1792921314168,
+					"status": 429
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792921316195,
+					"endedAt": 1792921318048,
+					"status": 429
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792921322093,
+					"endedAt": 1792921323313,
+					"status": 429
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792921331352,
+					"endedAt": 1792921351055,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w005",
+					"startedAt": 1792921351069,
+					"endedAt": 1792921356368,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w005",
+					"startedAt": 1792921356396,
+					"endedAt": 1792921363689,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w005",
+					"startedAt": 1792921363743,
+					"endedAt": 1792921368100,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w006",
+					"startedAt": 1792921368116,
+					"endedAt": 1792921368937,
+					"status": 429
+				},
+				{
+					"step": "w006",
+					"startedAt": 1792921370966,
+					"endedAt": 1792921371718,
+					"status": 429
+				},
+				{
+					"step": "w006",
+					"startedAt": 1792921375754,
+					"endedAt": 1792921376547,
+					"status": 429
+				},
+				{
+					"step": "w006",
+					"startedAt": 1792921384584,
+					"endedAt": 1792921387559,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w006",
+					"startedAt": 1792921387666,
+					"endedAt": 1792921398112,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w007",
+					"startedAt": 1792921398135,
+					"endedAt": 1792921402815,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w007",
+					"startedAt": 1792921402862,
+					"endedAt": 1792921416384,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w007",
+					"startedAt": 1792921416460,
+					"endedAt": 1792921425197,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792921425216,
+					"endedAt": 1792921431766,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792921431793,
+					"endedAt": 1792921441795,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792921441873,
+					"endedAt": 1792921442720,
+					"status": 429
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792921444746,
+					"endedAt": 1792921451438,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w009",
+					"startedAt": 1792921451462,
+					"endedAt": 1792921454275,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w009",
+					"startedAt": 1792921454381,
+					"endedAt": 1792921463866,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w010",
+					"startedAt": 1792921463889,
+					"endedAt": 1792921469051,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w010",
+					"startedAt": 1792921469082,
+					"endedAt": 1792921474964,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792921474990,
+					"endedAt": 1792921477412,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792921477442,
+					"endedAt": 1792921485913,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w012",
+					"startedAt": 1792921485939,
+					"endedAt": 1792921489073,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w012",
+					"startedAt": 1792921489181,
+					"endedAt": 1792921499036,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w013",
+					"startedAt": 1792921499057,
+					"endedAt": 1792921500093,
+					"status": 429
+				},
+				{
+					"step": "w013",
+					"startedAt": 1792921502164,
+					"endedAt": 1792921504316,
+					"status": 429
+				},
+				{
+					"step": "w013",
+					"startedAt": 1792921508371,
+					"endedAt": 1792921525970,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w013",
+					"startedAt": 1792921526035,
+					"endedAt": 1792921535501,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792921535529,
+					"endedAt": 1792921540315,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792921540361,
+					"endedAt": 1792921578858,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792921578862,
+					"endedAt": 1792921586282,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792921586293,
+					"endedAt": 1792921711392,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792921713412,
+					"endedAt": 1792922111930,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792922113407,
+					"endedAt": 1792922155756,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792922155761,
+					"endedAt": 1792922161041,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792922161169,
+					"endedAt": 1792922163036,
+					"status": 429
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792922165146,
+					"endedAt": 1792922220731,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w015",
+					"startedAt": 1792922220818,
+					"endedAt": 1792922222858,
+					"status": 429
+				},
+				{
+					"step": "w015",
+					"startedAt": 1792922224917,
+					"endedAt": 1792922255026,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w015",
+					"startedAt": 1792922255124,
+					"endedAt": 1792922288445,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w016",
+					"startedAt": 1792922288515,
+					"endedAt": 1792922376510,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w016",
+					"startedAt": 1792922376598,
+					"endedAt": 1792922408210,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w017",
+					"startedAt": 1792922408320,
+					"endedAt": 1792922439386,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w017",
+					"startedAt": 1792922439497,
+					"endedAt": 1792922447274,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w018",
+					"startedAt": 1792922449932,
+					"endedAt": 1792922460863,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w018",
+					"startedAt": 1792922460978,
+					"endedAt": 1792922462782,
+					"status": 429
+				},
+				{
+					"step": "w018",
+					"startedAt": 1792922464865,
+					"endedAt": 1792922466092,
+					"status": 429
+				},
+				{
+					"step": "w018",
+					"startedAt": 1792922470149,
+					"endedAt": 1792922473959,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w019",
+					"startedAt": 1792922474081,
+					"endedAt": 1792922506213,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w019",
+					"startedAt": 1792922506293,
+					"endedAt": 1792922519711,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w020",
+					"startedAt": 1792922519818,
+					"endedAt": 1792922524014,
+					"status": 429
+				},
+				{
+					"step": "w020",
+					"startedAt": 1792922526082,
+					"endedAt": 1792922553230,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w020",
+					"startedAt": 1792922553344,
+					"endedAt": 1792922561951,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w021",
+					"startedAt": 1792922562023,
+					"endedAt": 1792922590109,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w021",
+					"startedAt": 1792922590195,
+					"endedAt": 1792922598915,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w022",
+					"startedAt": 1792922598999,
+					"endedAt": 1792922628309,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w022",
+					"startedAt": 1792922628387,
+					"endedAt": 1792922633206,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w023",
+					"startedAt": 1792922633270,
+					"endedAt": 1792922643926,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w023",
+					"startedAt": 1792922644012,
+					"endedAt": 1792922645300,
+					"status": 429
+				},
+				{
+					"step": "w023",
+					"startedAt": 1792922647381,
+					"endedAt": 1792922654664,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w024",
+					"startedAt": 1792922654721,
+					"endedAt": 1792922684309,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w024",
+					"startedAt": 1792922684445,
+					"endedAt": 1792922691729,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w025",
+					"startedAt": 1792922691785,
+					"endedAt": 1792922701873,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w025",
+					"startedAt": 1792922702293,
+					"endedAt": 1792922703901,
+					"status": 429
+				},
+				{
+					"step": "w025",
+					"startedAt": 1792922705969,
+					"endedAt": 1792922712016,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w026",
+					"startedAt": 1792922712082,
+					"endedAt": 1792922740141,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w026",
+					"startedAt": 1792922740215,
+					"endedAt": 1792922745013,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w027",
+					"startedAt": 1792922745116,
+					"endedAt": 1792922774599,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w027",
+					"startedAt": 1792922774674,
+					"endedAt": 1792922779243,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w028",
+					"startedAt": 1792922779338,
+					"endedAt": 1792922808214,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w028",
+					"startedAt": 1792922808282,
+					"endedAt": 1792922815917,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w029",
+					"startedAt": 1792922816002,
+					"endedAt": 1792922817390,
+					"status": 429
+				},
+				{
+					"step": "w029",
+					"startedAt": 1792922819446,
+					"endedAt": 1792922820705,
+					"status": 429
+				},
+				{
+					"step": "w029",
+					"startedAt": 1792922824772,
+					"endedAt": 1792922826403,
+					"status": 429
+				},
+				{
+					"step": "w029",
+					"startedAt": 1792922834478,
+					"endedAt": 1792922862299,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w029",
+					"startedAt": 1792922862371,
+					"endedAt": 1792922870543,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w030",
+					"startedAt": 1792922870599,
+					"endedAt": 1792922898595,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w030",
+					"startedAt": 1792922898661,
+					"endedAt": 1792922927850,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w031",
+					"startedAt": 1792922927939,
+					"endedAt": 1792922955583,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w031",
+					"startedAt": 1792922955658,
+					"endedAt": 1792922960087,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w032",
+					"startedAt": 1792922960192,
+					"endedAt": 1792922989643,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w032",
+					"startedAt": 1792922989715,
+					"endedAt": 1792922995855,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w033",
+					"startedAt": 1792922995907,
+					"endedAt": 1792922997822,
+					"status": 429
+				},
+				{
+					"step": "w033",
+					"startedAt": 1792922999887,
+					"endedAt": 1792923002942,
+					"status": 429
+				},
+				{
+					"step": "w033",
+					"startedAt": 1792923007045,
+					"endedAt": 1792923038721,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w033",
+					"startedAt": 1792923038787,
+					"endedAt": 1792923056603,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w034",
+					"startedAt": 1792923056650,
+					"endedAt": 1792923059774,
+					"status": 429
+				},
+				{
+					"step": "w034",
+					"startedAt": 1792923061873,
+					"endedAt": 1792923063259,
+					"status": 429
+				},
+				{
+					"step": "w034",
+					"startedAt": 1792923067347,
+					"endedAt": 1792923103792,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w034",
+					"startedAt": 1792923103872,
+					"endedAt": 1792923109623,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w035",
+					"startedAt": 1792923109677,
+					"endedAt": 1792923140411,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w035",
+					"startedAt": 1792923140473,
+					"endedAt": 1792923173906,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w036",
+					"startedAt": 1792923173958,
+					"endedAt": 1792923176593,
+					"status": 429
+				},
+				{
+					"step": "w036",
+					"startedAt": 1792923178653,
+					"endedAt": 1792923181715,
+					"status": 429
+				},
+				{
+					"step": "w036",
+					"startedAt": 1792923185778,
+					"endedAt": 1792923213958,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w036",
+					"startedAt": 1792923214037,
+					"endedAt": 1792923234047,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w037",
+					"startedAt": 1792923234121,
+					"endedAt": 1792923262060,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w037",
+					"startedAt": 1792923262137,
+					"endedAt": 1792923266443,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w038",
+					"startedAt": 1792923266511,
+					"endedAt": 1792923298149,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w038",
+					"startedAt": 1792923298218,
+					"endedAt": 1792923305626,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w039",
+					"startedAt": 1792923305721,
+					"endedAt": 1792923316920,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w039",
+					"startedAt": 1792923316994,
+					"endedAt": 1792923320593,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w040",
+					"startedAt": 1792923320649,
+					"endedAt": 1792923347933,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w040",
+					"startedAt": 1792923348005,
+					"endedAt": 1792923353633,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w041",
+					"startedAt": 1792923353700,
+					"endedAt": 1792923382102,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w041",
+					"startedAt": 1792923382187,
+					"endedAt": 1792923386250,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w042",
+					"startedAt": 1792923386293,
+					"endedAt": 1792923397280,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w042",
+					"startedAt": 1792923397355,
+					"endedAt": 1792923402238,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w043",
+					"startedAt": 1792923402301,
+					"endedAt": 1792923429365,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w043",
+					"startedAt": 1792923429435,
+					"endedAt": 1792923433890,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w044",
+					"startedAt": 1792923433948,
+					"endedAt": 1792923465941,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w044",
+					"startedAt": 1792923466004,
+					"endedAt": 1792923471058,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w045",
+					"startedAt": 1792923471122,
+					"endedAt": 1792923486130,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w045",
+					"startedAt": 1792923488187,
+					"endedAt": 1792923515635,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w045",
+					"startedAt": 1792923515718,
+					"endedAt": 1792923523046,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w046",
+					"startedAt": 1792923523095,
+					"endedAt": 1792923551441,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w046",
+					"startedAt": 1792923551510,
+					"endedAt": 1792923556589,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w047",
+					"startedAt": 1792923556647,
+					"endedAt": 1792923584608,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w047",
+					"startedAt": 1792923584694,
+					"endedAt": 1792923607097,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w048",
+					"startedAt": 1792923607199,
+					"endedAt": 1792923635662,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w048",
+					"startedAt": 1792923635778,
+					"endedAt": 1792923641539,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w049",
+					"startedAt": 1792923641605,
+					"endedAt": 1792923652917,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w049",
+					"startedAt": 1792923653010,
+					"endedAt": 1792923656424,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w050",
+					"startedAt": 1792923656474,
+					"endedAt": 1792923685606,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w050",
+					"startedAt": 1792923685683,
+					"endedAt": 1792923692450,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w051",
+					"startedAt": 1792923692506,
+					"endedAt": 1792923723276,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w051",
+					"startedAt": 1792923723416,
+					"endedAt": 1792923724636,
+					"status": 429
+				},
+				{
+					"step": "w051",
+					"startedAt": 1792923726694,
+					"endedAt": 1792923730903,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w052",
+					"startedAt": 1792923730965,
+					"endedAt": 1792923787487,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w052",
+					"startedAt": 1792923787566,
+					"endedAt": 1792923821214,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w053",
+					"startedAt": 1792923821316,
+					"endedAt": 1792923832057,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w053",
+					"startedAt": 1792923832131,
+					"endedAt": 1792923838883,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w054",
+					"startedAt": 1792923838972,
+					"endedAt": 1792923851272,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w054",
+					"startedAt": 1792923851342,
+					"endedAt": 1792923856891,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w055",
+					"startedAt": 1792923856945,
+					"endedAt": 1792923885024,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w055",
+					"startedAt": 1792923885094,
+					"endedAt": 1792923890311,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w056",
+					"startedAt": 1792923890371,
+					"endedAt": 1792923901368,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w056",
+					"startedAt": 1792923901630,
+					"endedAt": 1792923902788,
+					"status": 429
+				},
+				{
+					"step": "w056",
+					"startedAt": 1792923904876,
+					"endedAt": 1792923906227,
+					"status": 429
+				},
+				{
+					"step": "w056",
+					"startedAt": 1792923910299,
+					"endedAt": 1792923915121,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w057",
+					"startedAt": 1792923915188,
+					"endedAt": 1792923964211,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w057",
+					"startedAt": 1792923964293,
+					"endedAt": 1792923965388,
+					"status": 429
+				},
+				{
+					"step": "w057",
+					"startedAt": 1792923967480,
+					"endedAt": 1792923973747,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w058",
+					"startedAt": 1792923973810,
+					"endedAt": 1792924002160,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w058",
+					"startedAt": 1792924002283,
+					"endedAt": 1792924011839,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w059",
+					"startedAt": 1792924011884,
+					"endedAt": 1792924040919,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w059",
+					"startedAt": 1792924040989,
+					"endedAt": 1792924045223,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w060",
+					"startedAt": 1792924045285,
+					"endedAt": 1792924058553,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w060",
+					"startedAt": 1792924058625,
+					"endedAt": 1792924062339,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w061",
+					"startedAt": 1792924062398,
+					"endedAt": 1792924073276,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w061",
+					"startedAt": 1792924073409,
+					"endedAt": 1792924082134,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w062",
+					"startedAt": 1792924082246,
+					"endedAt": 1792924083908,
+					"status": 429
+				},
+				{
+					"step": "w062",
+					"startedAt": 1792924085990,
+					"endedAt": 1792924087356,
+					"status": 429
+				},
+				{
+					"step": "w062",
+					"startedAt": 1792924091426,
+					"endedAt": 1792924120179,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w062",
+					"startedAt": 1792924120260,
+					"endedAt": 1792924140761,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w063",
+					"startedAt": 1792924140830,
+					"endedAt": 1792924164423,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w063",
+					"startedAt": 1792924164497,
+					"endedAt": 1792924172873,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w064",
+					"startedAt": 1792924173009,
+					"endedAt": 1792924200096,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w064",
+					"startedAt": 1792924200172,
+					"endedAt": 1792924204808,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w065",
+					"startedAt": 1792924205145,
+					"endedAt": 1792924206617,
+					"status": 429
+				},
+				{
+					"step": "w065",
+					"startedAt": 1792924208731,
+					"endedAt": 1792924240195,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w065",
+					"startedAt": 1792924240277,
+					"endedAt": 1792924245905,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w066",
+					"startedAt": 1792924245974,
+					"endedAt": 1792924257013,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w066",
+					"startedAt": 1792924257090,
+					"endedAt": 1792924265021,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w067",
+					"startedAt": 1792924265118,
+					"endedAt": 1792924267403,
+					"status": 429
+				},
+				{
+					"step": "w067",
+					"startedAt": 1792924269463,
+					"endedAt": 1792924304915,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w067",
+					"startedAt": 1792924304983,
+					"endedAt": 1792924310789,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w068",
+					"startedAt": 1792924310850,
+					"endedAt": 1792924338281,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w068",
+					"startedAt": 1792924338397,
+					"endedAt": 1792924344644,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w069",
+					"startedAt": 1792924344711,
+					"endedAt": 1792924372798,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w069",
+					"startedAt": 1792924372964,
+					"endedAt": 1792924375258,
+					"status": 429
+				},
+				{
+					"step": "w069",
+					"startedAt": 1792924377304,
+					"endedAt": 1792924379157,
+					"status": 429
+				},
+				{
+					"step": "w069",
+					"startedAt": 1792924383221,
+					"endedAt": 1792924385427,
+					"status": 429
+				},
+				{
+					"step": "w069",
+					"startedAt": 1792924393507,
+					"endedAt": 1792924401013,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w070",
+					"startedAt": 1792924401075,
+					"endedAt": 1792924430614,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w070",
+					"startedAt": 1792924430699,
+					"endedAt": 1792924433271,
+					"status": 429
+				},
+				{
+					"step": "w070",
+					"startedAt": 1792924435319,
+					"endedAt": 1792924436547,
+					"status": 429
+				},
+				{
+					"step": "w070",
+					"startedAt": 1792924440613,
+					"endedAt": 1792924443156,
+					"status": 429
+				},
+				{
+					"step": "w070",
+					"startedAt": 1792924451232,
+					"endedAt": 1792924456671,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w071",
+					"startedAt": 1792924456725,
+					"endedAt": 1792924488653,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w071",
+					"startedAt": 1792924488734,
+					"endedAt": 1792924494347,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w072",
+					"startedAt": 1792924494407,
+					"endedAt": 1792924537316,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w072",
+					"startedAt": 1792924537399,
+					"endedAt": 1792924545686,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w073",
+					"startedAt": 1792924545757,
+					"endedAt": 1792924558615,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w073",
+					"startedAt": 1792924558676,
+					"endedAt": 1792924563660,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w074",
+					"startedAt": 1792924563724,
+					"endedAt": 1792924566640,
+					"status": 429
+				},
+				{
+					"step": "w074",
+					"startedAt": 1792924568691,
+					"endedAt": 1792924598868,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w074",
+					"startedAt": 1792924598939,
+					"endedAt": 1792924604833,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w075",
+					"startedAt": 1792924604881,
+					"endedAt": 1792924637004,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w075",
+					"startedAt": 1792924637077,
+					"endedAt": 1792924642913,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w076",
+					"startedAt": 1792924643047,
+					"endedAt": 1792924675080,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w076",
+					"startedAt": 1792924675159,
+					"endedAt": 1792924681046,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w077",
+					"startedAt": 1792924681161,
+					"endedAt": 1792924684078,
+					"status": 429
+				},
+				{
+					"step": "w077",
+					"startedAt": 1792924686132,
+					"endedAt": 1792924699349,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w077",
+					"startedAt": 1792924699411,
+					"endedAt": 1792924707002,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w078",
+					"startedAt": 1792924707068,
+					"endedAt": 1792924736070,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w078",
+					"startedAt": 1792924736143,
+					"endedAt": 1792924737766,
+					"status": 429
+				},
+				{
+					"step": "w078",
+					"startedAt": 1792924739822,
+					"endedAt": 1792924742218,
+					"status": 429
+				},
+				{
+					"step": "w078",
+					"startedAt": 1792924746345,
+					"endedAt": 1792924755069,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w079",
+					"startedAt": 1792924755132,
+					"endedAt": 1792924784198,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w079",
+					"startedAt": 1792924784275,
+					"endedAt": 1792924792655,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w080",
+					"startedAt": 1792924792761,
+					"endedAt": 1792924794378,
+					"status": 429
+				},
+				{
+					"step": "w080",
+					"startedAt": 1792924796443,
+					"endedAt": 1792924799517,
+					"status": 429
+				},
+				{
+					"step": "w080",
+					"startedAt": 1792924803663,
+					"endedAt": 1792924805644,
+					"status": 429
+				},
+				{
+					"step": "w080",
+					"startedAt": 1792924813720,
+					"endedAt": 1792924843987,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w080",
+					"startedAt": 1792924844054,
+					"endedAt": 1792924850456,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w081",
+					"startedAt": 1792924850510,
+					"endedAt": 1792924881798,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w081",
+					"startedAt": 1792924881871,
+					"endedAt": 1792924886992,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w082",
+					"startedAt": 1792924887054,
+					"endedAt": 1792924915573,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w082",
+					"startedAt": 1792924915661,
+					"endedAt": 1792924917028,
+					"status": 429
+				},
+				{
+					"step": "w082",
+					"startedAt": 1792924919081,
+					"endedAt": 1792924921973,
+					"status": 429
+				},
+				{
+					"step": "w082",
+					"startedAt": 1792924926048,
+					"endedAt": 1792924936781,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w083",
+					"startedAt": 1792924936843,
+					"endedAt": 1792924948618,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w083",
+					"startedAt": 1792924948725,
+					"endedAt": 1792924953260,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w084",
+					"startedAt": 1792924953310,
+					"endedAt": 1792924963570,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w084",
+					"startedAt": 1792924963691,
+					"endedAt": 1792924970317,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w085",
+					"startedAt": 1792924970376,
+					"endedAt": 1792925000742,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w085",
+					"startedAt": 1792925000838,
+					"endedAt": 1792925006274,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w086",
+					"startedAt": 1792925006333,
+					"endedAt": 1792925018671,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w086",
+					"startedAt": 1792925018734,
+					"endedAt": 1792925025656,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w087",
+					"startedAt": 1792925025754,
+					"endedAt": 1792925054247,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w087",
+					"startedAt": 1792925054324,
+					"endedAt": 1792925062249,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w088",
+					"startedAt": 1792925062312,
+					"endedAt": 1792925072846,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w088",
+					"startedAt": 1792925072929,
+					"endedAt": 1792925079539,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w089",
+					"startedAt": 1792925079598,
+					"endedAt": 1792925125240,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w089",
+					"startedAt": 1792925125307,
+					"endedAt": 1792925133152,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w090",
+					"startedAt": 1792925133210,
+					"endedAt": 1792925162236,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w090",
+					"startedAt": 1792925162336,
+					"endedAt": 1792925166153,
+					"status": 429
+				},
+				{
+					"step": "w090",
+					"startedAt": 1792925168212,
+					"endedAt": 1792925172328,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w091",
+					"startedAt": 1792925172447,
+					"endedAt": 1792925203885,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w091",
+					"startedAt": 1792925203962,
+					"endedAt": 1792925208162,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w092",
+					"startedAt": 1792925208222,
+					"endedAt": 1792925236168,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w092",
+					"startedAt": 1792925236240,
+					"endedAt": 1792925243128,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w093",
+					"startedAt": 1792925243184,
+					"endedAt": 1792925281736,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w093",
+					"startedAt": 1792925281920,
+					"endedAt": 1792925284770,
+					"status": 429
+				},
+				{
+					"step": "w093",
+					"startedAt": 1792925286824,
+					"endedAt": 1792925292221,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w094",
+					"startedAt": 1792925292279,
+					"endedAt": 1792925306527,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w094",
+					"startedAt": 1792925306645,
+					"endedAt": 1792925311299,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w095",
+					"startedAt": 1792925311364,
+					"endedAt": 1792925324684,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w095",
+					"startedAt": 1792925324801,
+					"endedAt": 1792925330265,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w096",
+					"startedAt": 1792925330328,
+					"endedAt": 1792925341570,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w096",
+					"startedAt": 1792925341684,
+					"endedAt": 1792925343661,
+					"status": 429
+				},
+				{
+					"step": "w096",
+					"startedAt": 1792925345731,
+					"endedAt": 1792925351266,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w097",
+					"startedAt": 1792925351320,
+					"endedAt": 1792925382654,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w097",
+					"startedAt": 1792925382731,
+					"endedAt": 1792925415521,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w098",
+					"startedAt": 1792925415648,
+					"endedAt": 1792925445744,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w098",
+					"startedAt": 1792925445844,
+					"endedAt": 1792925452506,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w099",
+					"startedAt": 1792925452563,
+					"endedAt": 1792925479928,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w099",
+					"startedAt": 1792925480063,
+					"endedAt": 1792925487121,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w100",
+					"startedAt": 1792925487181,
+					"endedAt": 1792925528774,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w100",
+					"startedAt": 1792925528846,
+					"endedAt": 1792925534611,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w101",
+					"startedAt": 1792925534668,
+					"endedAt": 1792925545593,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w101",
+					"startedAt": 1792925545665,
+					"endedAt": 1792925549861,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w102",
+					"startedAt": 1792925549904,
+					"endedAt": 1792925583043,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w102",
+					"startedAt": 1792925583133,
+					"endedAt": 1792925584435,
+					"status": 429
+				},
+				{
+					"step": "w102",
+					"startedAt": 1792925586499,
+					"endedAt": 1792925587775,
+					"status": 429
+				},
+				{
+					"step": "w102",
+					"startedAt": 1792925591839,
+					"endedAt": 1792925596318,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w103",
+					"startedAt": 1792925596435,
+					"endedAt": 1792925628582,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w103",
+					"startedAt": 1792925628668,
+					"endedAt": 1792925637389,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w104",
+					"startedAt": 1792925637442,
+					"endedAt": 1792925667144,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w104",
+					"startedAt": 1792925667261,
+					"endedAt": 1792925675540,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w105",
+					"startedAt": 1792925675666,
+					"endedAt": 1792925707525,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w105",
+					"startedAt": 1792925707605,
+					"endedAt": 1792925713006,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w106",
+					"startedAt": 1792925713062,
+					"endedAt": 1792925751530,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w106",
+					"startedAt": 1792925751610,
+					"endedAt": 1792925756705,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w107",
+					"startedAt": 1792925756770,
+					"endedAt": 1792925786067,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w107",
+					"startedAt": 1792925786140,
+					"endedAt": 1792925792345,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w108",
+					"startedAt": 1792925792403,
+					"endedAt": 1792925820262,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w108",
+					"startedAt": 1792925820349,
+					"endedAt": 1792925824107,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w109",
+					"startedAt": 1792925824162,
+					"endedAt": 1792925825614,
+					"status": 429
+				},
+				{
+					"step": "w109",
+					"startedAt": 1792925827681,
+					"endedAt": 1792925857191,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w109",
+					"startedAt": 1792925857299,
+					"endedAt": 1792925861418,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w110",
+					"startedAt": 1792925861476,
+					"endedAt": 1792925873266,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w110",
+					"startedAt": 1792925873343,
+					"endedAt": 1792925877127,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w111",
+					"startedAt": 1792925877240,
+					"endedAt": 1792925904844,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w111",
+					"startedAt": 1792925904932,
+					"endedAt": 1792925908758,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w112",
+					"startedAt": 1792925908861,
+					"endedAt": 1792925938383,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w112",
+					"startedAt": 1792925938490,
+					"endedAt": 1792925947374,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w113",
+					"startedAt": 1792925947447,
+					"endedAt": 1792925976083,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w113",
+					"startedAt": 1792925976150,
+					"endedAt": 1792925979845,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w114",
+					"startedAt": 1792925979911,
+					"endedAt": 1792926009081,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w114",
+					"startedAt": 1792926009175,
+					"endedAt": 1792926017724,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w115",
+					"startedAt": 1792926017785,
+					"endedAt": 1792926061858,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w115",
+					"startedAt": 1792926061983,
+					"endedAt": 1792926063163,
+					"status": 429
+				},
+				{
+					"step": "w115",
+					"startedAt": 1792926065218,
+					"endedAt": 1792926066640,
+					"status": 429
+				},
+				{
+					"step": "w115",
+					"startedAt": 1792926070715,
+					"endedAt": 1792926077806,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w116",
+					"startedAt": 1792926077950,
+					"endedAt": 1792926111834,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w116",
+					"startedAt": 1792926111903,
+					"endedAt": 1792926113280,
+					"status": 429
+				},
+				{
+					"step": "w116",
+					"startedAt": 1792926115337,
+					"endedAt": 1792926116732,
+					"status": 429
+				},
+				{
+					"step": "w116",
+					"startedAt": 1792926120796,
+					"endedAt": 1792926122003,
+					"status": 429
+				},
+				{
+					"step": "w116",
+					"startedAt": 1792926130066,
+					"endedAt": 1792926137316,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w117",
+					"startedAt": 1792926137412,
+					"endedAt": 1792926151409,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w117",
+					"startedAt": 1792926151481,
+					"endedAt": 1792926156043,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w118",
+					"startedAt": 1792926156101,
+					"endedAt": 1792926184346,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w118",
+					"startedAt": 1792926184434,
+					"endedAt": 1792926186779,
+					"status": 429
+				},
+				{
+					"step": "w118",
+					"startedAt": 1792926188828,
+					"endedAt": 1792926193204,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w119",
+					"startedAt": 1792926193309,
+					"endedAt": 1792926215640,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w119",
+					"startedAt": 1792926215709,
+					"endedAt": 1792926219701,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w120",
+					"startedAt": 1792926219758,
+					"endedAt": 1792926236521,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w120",
+					"startedAt": 1792926236645,
+					"endedAt": 1792926238761,
+					"status": 429
+				},
+				{
+					"step": "w120",
+					"startedAt": 1792926240810,
+					"endedAt": 1792926242508,
+					"status": 429
+				},
+				{
+					"step": "w120",
+					"startedAt": 1792926246569,
+					"endedAt": 1792926252489,
+					"status": 200,
+					"generationId": "gen"
+				}
+			]
+		},
+		{
+			"arm": "candidate",
+			"session": "s05",
+			"valid": false,
+			"invalidReasons": [
+				"probes without a usable final response (provider error, abort or timeout): q10:error"
+			],
+			"filler": {
+				"target": 3,
+				"eventKind": "cuts",
+				"stepsRun": 20,
+				"eventsAtEnd": 3,
+				"targetReached": true
+			},
+			"events": {
+				"cuts": 3,
+				"compactions": 0,
+				"compactionsFailed": 0,
+				"notices": 0,
+				"notesWrites": 0,
+				"notesWritesAfterNotice": 0,
+				"noticeCycles": 0,
+				"noticeCyclesWithNotes": 0,
+				"byPhase": {
+					"plant": {
+						"cuts": 0,
+						"compactions": 0,
+						"notices": 0
+					},
+					"filler": {
+						"cuts": 3,
+						"compactions": 0,
+						"notices": 0
+					},
+					"probe": {
+						"cuts": 0,
+						"compactions": 0,
+						"notices": 0
+					}
+				}
+			},
+			"engine": {
+				"builtin": true
+			},
+			"probes": [
+				{
+					"id": "t1",
+					"type": "task",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 9,
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					]
+				},
+				{
+					"id": "t2",
+					"type": "task",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 5,
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					]
+				},
+				{
+					"id": "q01",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 1,
+					"errors": []
+				},
+				{
+					"id": "q02",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 1,
+					"errors": []
+				},
+				{
+					"id": "q03",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 1,
+					"errors": []
+				},
+				{
+					"id": "q04",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 4,
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					]
+				},
+				{
+					"id": "q05",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 2,
+					"errors": []
+				},
+				{
+					"id": "q06",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 5,
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					]
+				},
+				{
+					"id": "q07",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 5,
+					"errors": [
+						"Provider returned error",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					]
+				},
+				{
+					"id": "q08",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 1,
+					"errors": []
+				},
+				{
+					"id": "q09",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 1,
+					"errors": []
+				},
+				{
+					"id": "q10",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "error",
+					"requests": 4,
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					]
+				}
+			],
+			"steps": [
+				{
+					"id": "p1",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p6",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p2",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p3",
+					"phase": "plant",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "p5",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p4",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w001",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w002",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "w003",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w004",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "w005",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w006",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w007",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w008",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "w009",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w010",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "w011",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "w012",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w013",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "w014",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w015",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w016",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "w017",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w018",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w019",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "w020",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "t1",
+					"phase": "probe",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "t2",
+					"phase": "probe",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "q01",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q02",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q03",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q04",
+					"phase": "probe",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "q05",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q06",
+					"phase": "probe",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "q07",
+					"phase": "probe",
+					"errors": [
+						"Provider returned error",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "q08",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q09",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q10",
+					"phase": "probe",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				}
+			],
+			"rows": [
+				{
+					"step": "p1",
+					"startedAt": 1792940625608,
+					"endedAt": 1792940628623,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p6",
+					"startedAt": 1792940628658,
+					"endedAt": 1792940630145,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p6",
+					"startedAt": 1792940630259,
+					"endedAt": 1792940633934,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p2",
+					"startedAt": 1792940633950,
+					"endedAt": 1792940637618,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p3",
+					"startedAt": 1792940637634,
+					"endedAt": 1792940646627,
+					"status": 429
+				},
+				{
+					"step": "p3",
+					"startedAt": 1792940648658,
+					"endedAt": 1792940649263,
+					"status": 429
+				},
+				{
+					"step": "p3",
+					"startedAt": 1792940653284,
+					"endedAt": 1792940657286,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p3",
+					"startedAt": 1792940657310,
+					"endedAt": 1792940660071,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p5",
+					"startedAt": 1792940660095,
+					"endedAt": 1792940662694,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p5",
+					"startedAt": 1792940662793,
+					"endedAt": 1792940666140,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p4",
+					"startedAt": 1792940666157,
+					"endedAt": 1792940667651,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p4",
+					"startedAt": 1792940667669,
+					"endedAt": 1792940674340,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792940674366,
+					"endedAt": 1792940679752,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792940684702,
+					"endedAt": 1792940690591,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792940690607,
+					"endedAt": 1792940704643,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792940704711,
+					"endedAt": 1792940706554,
+					"status": 429
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792940708592,
+					"endedAt": 1792940710100,
+					"status": 429
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792940714136,
+					"endedAt": 1792940723679,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792940723716,
+					"endedAt": 1792940734737,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792940734768,
+					"endedAt": 1792940741456,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w003",
+					"startedAt": 1792940741472,
+					"endedAt": 1792940743631,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w003",
+					"startedAt": 1792940743746,
+					"endedAt": 1792940752316,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792940752906,
+					"endedAt": 1792940759101,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792940759168,
+					"endedAt": 1792940760839,
+					"status": 429
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792940762867,
+					"endedAt": 1792940763549,
+					"status": 429
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792940767575,
+					"endedAt": 1792940768412,
+					"status": 429
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792940776450,
+					"endedAt": 1792940784198,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w005",
+					"startedAt": 1792940784217,
+					"endedAt": 1792940790133,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w005",
+					"startedAt": 1792940790162,
+					"endedAt": 1792940795567,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w006",
+					"startedAt": 1792940795587,
+					"endedAt": 1792940797520,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w006",
+					"startedAt": 1792940797563,
+					"endedAt": 1792940807886,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w007",
+					"startedAt": 1792940807908,
+					"endedAt": 1792940814005,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w007",
+					"startedAt": 1792940814043,
+					"endedAt": 1792940824824,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792940824844,
+					"endedAt": 1792940826459,
+					"status": 429
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792940828485,
+					"endedAt": 1792940829289,
+					"status": 429
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792940833327,
+					"endedAt": 1792940838879,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792940838931,
+					"endedAt": 1792940848528,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792940848562,
+					"endedAt": 1792940852983,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792940853015,
+					"endedAt": 1792940864054,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w009",
+					"startedAt": 1792940864074,
+					"endedAt": 1792940873074,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w009",
+					"startedAt": 1792940873188,
+					"endedAt": 1792940888442,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w010",
+					"startedAt": 1792940888473,
+					"endedAt": 1792940889210,
+					"status": 429
+				},
+				{
+					"step": "w010",
+					"startedAt": 1792940891241,
+					"endedAt": 1792940892308,
+					"status": 429
+				},
+				{
+					"step": "w010",
+					"startedAt": 1792940896349,
+					"endedAt": 1792940903903,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w010",
+					"startedAt": 1792940903956,
+					"endedAt": 1792940919110,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w010",
+					"startedAt": 1792940919155,
+					"endedAt": 1792940926807,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w010",
+					"startedAt": 1792940926850,
+					"endedAt": 1792940936209,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792940936293,
+					"endedAt": 1792940943264,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792940943331,
+					"endedAt": 1792940944753,
+					"status": 429
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792940946790,
+					"endedAt": 1792940949189,
+					"status": 429
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792940953229,
+					"endedAt": 1792940960770,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792940960823,
+					"endedAt": 1792940966929,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792940966970,
+					"endedAt": 1792940980322,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w012",
+					"startedAt": 1792940980346,
+					"endedAt": 1792940989092,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w012",
+					"startedAt": 1792940989198,
+					"endedAt": 1792940995254,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w013",
+					"startedAt": 1792940995274,
+					"endedAt": 1792941003046,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w013",
+					"startedAt": 1792941003125,
+					"endedAt": 1792941005164,
+					"status": 429
+				},
+				{
+					"step": "w013",
+					"startedAt": 1792941007207,
+					"endedAt": 1792941008225,
+					"status": 429
+				},
+				{
+					"step": "w013",
+					"startedAt": 1792941012274,
+					"endedAt": 1792941024665,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792941024689,
+					"endedAt": 1792941031573,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792941031624,
+					"endedAt": 1792941043180,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792941043215,
+					"endedAt": 1792941049218,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w015",
+					"startedAt": 1792941049239,
+					"endedAt": 1792941051385,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w015",
+					"startedAt": 1792941051501,
+					"endedAt": 1792941068981,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w016",
+					"startedAt": 1792941069007,
+					"endedAt": 1792941069966,
+					"status": 429
+				},
+				{
+					"step": "w016",
+					"startedAt": 1792941071996,
+					"endedAt": 1792941073530,
+					"status": 429
+				},
+				{
+					"step": "w016",
+					"startedAt": 1792941077569,
+					"endedAt": 1792941080916,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w016",
+					"startedAt": 1792941080970,
+					"endedAt": 1792941093760,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w016",
+					"startedAt": 1792941093803,
+					"endedAt": 1792941104367,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w017",
+					"startedAt": 1792941104389,
+					"endedAt": 1792941108711,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w017",
+					"startedAt": 1792941110691,
+					"endedAt": 1792941114561,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w018",
+					"startedAt": 1792941114586,
+					"endedAt": 1792941117263,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w018",
+					"startedAt": 1792941117368,
+					"endedAt": 1792941123747,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w019",
+					"startedAt": 1792941123794,
+					"endedAt": 1792941126627,
+					"status": 429
+				},
+				{
+					"step": "w019",
+					"startedAt": 1792941128669,
+					"endedAt": 1792941129444,
+					"status": 429
+				},
+				{
+					"step": "w019",
+					"startedAt": 1792941133473,
+					"endedAt": 1792941135872,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w019",
+					"startedAt": 1792941135924,
+					"endedAt": 1792941144310,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w019",
+					"startedAt": 1792941144352,
+					"endedAt": 1792941155700,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w020",
+					"startedAt": 1792941155735,
+					"endedAt": 1792941159182,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w020",
+					"startedAt": 1792941159234,
+					"endedAt": 1792941172268,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792941172318,
+					"endedAt": 1792941178554,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792941178580,
+					"endedAt": 1792941179495,
+					"status": 429
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792941181543,
+					"endedAt": 1792941183423,
+					"status": 429
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792941187462,
+					"endedAt": 1792941188231,
+					"status": 429
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792941196282,
+					"endedAt": 1792941202975,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792941202997,
+					"endedAt": 1792941209479,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792941209698,
+					"endedAt": 1792941222758,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792941222783,
+					"endedAt": 1792941233321,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792941233608,
+					"endedAt": 1792941246136,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t2",
+					"startedAt": 1792941248828,
+					"endedAt": 1792941249539,
+					"status": 429
+				},
+				{
+					"step": "t2",
+					"startedAt": 1792941251573,
+					"endedAt": 1792941253333,
+					"status": 429
+				},
+				{
+					"step": "t2",
+					"startedAt": 1792941257370,
+					"endedAt": 1792941269008,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t2",
+					"startedAt": 1792941269039,
+					"endedAt": 1792941271640,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t2",
+					"startedAt": 1792941271902,
+					"endedAt": 1792941279068,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q01",
+					"startedAt": 1792941281972,
+					"endedAt": 1792941285552,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q02",
+					"startedAt": 1792941285585,
+					"endedAt": 1792941292943,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q03",
+					"startedAt": 1792941292975,
+					"endedAt": 1792941296112,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q04",
+					"startedAt": 1792941296146,
+					"endedAt": 1792941297999,
+					"status": 429
+				},
+				{
+					"step": "q04",
+					"startedAt": 1792941300031,
+					"endedAt": 1792941300725,
+					"status": 429
+				},
+				{
+					"step": "q04",
+					"startedAt": 1792941304811,
+					"endedAt": 1792941305675,
+					"status": 429
+				},
+				{
+					"step": "q04",
+					"startedAt": 1792941313728,
+					"endedAt": 1792941320122,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q05",
+					"startedAt": 1792941320163,
+					"endedAt": 1792941327868,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q05",
+					"startedAt": 1792941327902,
+					"endedAt": 1792941349545,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q06",
+					"startedAt": 1792941349572,
+					"endedAt": 1792941355298,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q06",
+					"startedAt": 1792941355330,
+					"endedAt": 1792941356176,
+					"status": 429
+				},
+				{
+					"step": "q06",
+					"startedAt": 1792941358208,
+					"endedAt": 1792941360192,
+					"status": 429
+				},
+				{
+					"step": "q06",
+					"startedAt": 1792941364237,
+					"endedAt": 1792941369622,
+					"status": 429
+				},
+				{
+					"step": "q06",
+					"startedAt": 1792941377661,
+					"endedAt": 1792941380195,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q07",
+					"startedAt": 1792941380224,
+					"endedAt": 1792941422812,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q07",
+					"startedAt": 1792941424887,
+					"endedAt": 1792941427255,
+					"status": 429
+				},
+				{
+					"step": "q07",
+					"startedAt": 1792941431299,
+					"endedAt": 1792941432025,
+					"status": 429
+				},
+				{
+					"step": "q07",
+					"startedAt": 1792941440076,
+					"endedAt": 1792941449050,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q07",
+					"startedAt": 1792941449158,
+					"endedAt": 1792941460538,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q08",
+					"startedAt": 1792941460564,
+					"endedAt": 1792941463364,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q09",
+					"startedAt": 1792941463388,
+					"endedAt": 1792941470201,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q10",
+					"startedAt": 1792941470230,
+					"endedAt": 1792941472181,
+					"status": 429
+				},
+				{
+					"step": "q10",
+					"startedAt": 1792941474212,
+					"endedAt": 1792941474962,
+					"status": 429
+				},
+				{
+					"step": "q10",
+					"startedAt": 1792941479009,
+					"endedAt": 1792941480595,
+					"status": 429
+				},
+				{
+					"step": "q10",
+					"startedAt": 1792941488653,
+					"endedAt": 1792941490537,
+					"status": 429
+				}
+			],
+			"engineLog": "2026-10-25T15:03:45.354Z [a] state loaded models=[] caps=0 seq=0\n2026-10-25T15:04:06.634Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:04:09.270Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:05:06.558Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:05:10.104Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:06:00.842Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:06:03.552Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:06:08.415Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:07:06.462Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:07:09.293Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:08:09.213Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:08:12.310Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:08:23.945Z [a] pin #1: 12 user message(s), 1107 tokens (cap 20000)\n2026-10-25T15:08:23.946Z [a] cut #1 at 49 entry=51c7adc8 150342 -> 82430 (budget 183616, ratio 1.037)\n2026-10-25T15:09:04.756Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:09:09.192Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:10:05.169Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:10:08.230Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:10:31.610Z [a] pin #2: 16 user message(s), 1470 tokens (cap 20000)\n2026-10-25T15:10:31.611Z [a] cut #2 at 19 entry=acd96489 142036 -> 64220 (budget 183616, ratio 1.021)\n2026-10-25T15:11:09.969Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:11:13.533Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:12:06.634Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:12:09.446Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:12:39.220Z [a] pin #3: 21 user message(s), 1938 tokens (cap 20000)\n2026-10-25T15:12:39.221Z [a] cut #3 at 30 entry=f8a82227 149211 -> 73106 (budget 183616, ratio 1.020)\n2026-10-25T15:12:59.497Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:13:03.427Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:13:08.234Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:14:09.542Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:14:13.335Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:14:58.001Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:15:00.727Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:15:05.681Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:15:56.180Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:16:00.195Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:16:09.625Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:17:02.834Z [a] provider error (unknown; no rule): [...]\n2026-10-25T15:17:07.258Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:17:12.028Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:17:52.184Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:17:54.965Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:18:00.598Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:18:10.540Z [a] provider error (unknown; rate limit): [...]\n"
+		},
+		{
+			"arm": "candidate",
+			"session": "s23",
+			"valid": false,
+			"invalidReasons": [
+				"probes without a usable final response (provider error, abort or timeout): q01:error"
+			],
+			"filler": {
+				"target": 3,
+				"eventKind": "cuts",
+				"stepsRun": 19,
+				"eventsAtEnd": 3,
+				"targetReached": true
+			},
+			"events": {
+				"cuts": 3,
+				"compactions": 0,
+				"compactionsFailed": 0,
+				"notices": 0,
+				"notesWrites": 0,
+				"notesWritesAfterNotice": 0,
+				"noticeCycles": 0,
+				"noticeCyclesWithNotes": 0,
+				"byPhase": {
+					"plant": {
+						"cuts": 0,
+						"compactions": 0,
+						"notices": 0
+					},
+					"filler": {
+						"cuts": 3,
+						"compactions": 0,
+						"notices": 0
+					},
+					"probe": {
+						"cuts": 0,
+						"compactions": 0,
+						"notices": 0
+					}
+				}
+			},
+			"engine": {
+				"builtin": true
+			},
+			"probes": [
+				{
+					"id": "t1",
+					"type": "task",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 12,
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					]
+				},
+				{
+					"id": "t2",
+					"type": "task",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 5,
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					]
+				},
+				{
+					"id": "q01",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "error",
+					"requests": 5,
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					]
+				},
+				{
+					"id": "q02",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 1,
+					"errors": []
+				},
+				{
+					"id": "q03",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 1,
+					"errors": []
+				},
+				{
+					"id": "q04",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 1,
+					"errors": []
+				},
+				{
+					"id": "q05",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 1,
+					"errors": []
+				},
+				{
+					"id": "q06",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 2,
+					"errors": []
+				},
+				{
+					"id": "q07",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 2,
+					"errors": []
+				},
+				{
+					"id": "q08",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 3,
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"Provider returned error"
+					]
+				},
+				{
+					"id": "q09",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 1,
+					"errors": []
+				},
+				{
+					"id": "q10",
+					"type": "fact",
+					"timedOut": false,
+					"finalStopReason": "stop",
+					"requests": 2,
+					"errors": []
+				}
+			],
+			"steps": [
+				{
+					"id": "p1",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p5",
+					"phase": "plant",
+					"errors": [
+						"Provider returned error",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "p2",
+					"phase": "plant",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "p6",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p4",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "p3",
+					"phase": "plant",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w001",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "w002",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": []
+				},
+				{
+					"id": "w003",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w004",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": []
+				},
+				{
+					"id": "w005",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w006",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": []
+				},
+				{
+					"id": "w007",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w008",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w009",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "w010",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w011",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "w012",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "w013",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w014",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w015",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "w016",
+					"phase": "filler",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 1,
+					"compactions": []
+				},
+				{
+					"id": "w017",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w018",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "w019",
+					"phase": "filler",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "t1",
+					"phase": "probe",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 6,
+					"compactions": []
+				},
+				{
+					"id": "t2",
+					"phase": "probe",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "q01",
+					"phase": "probe",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u"
+					],
+					"retries": 3,
+					"compactions": []
+				},
+				{
+					"id": "q02",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q03",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q04",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q05",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q06",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q07",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q08",
+					"phase": "probe",
+					"errors": [
+						"429: {\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3-flash is temporarily rate-limited u",
+						"Provider returned error"
+					],
+					"retries": 2,
+					"compactions": []
+				},
+				{
+					"id": "q09",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				},
+				{
+					"id": "q10",
+					"phase": "probe",
+					"errors": [],
+					"retries": 0,
+					"compactions": []
+				}
+			],
+			"rows": [
+				{
+					"step": "p1",
+					"startedAt": 1792941580061,
+					"endedAt": 1792941583602,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p5",
+					"startedAt": 1792941583647,
+					"endedAt": 1792941601023,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p5",
+					"startedAt": 1792941603064,
+					"endedAt": 1792941603654,
+					"status": 429
+				},
+				{
+					"step": "p5",
+					"startedAt": 1792941607720,
+					"endedAt": 1792941608388,
+					"status": 429
+				},
+				{
+					"step": "p5",
+					"startedAt": 1792941616425,
+					"endedAt": 1792941618326,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p5",
+					"startedAt": 1792941618458,
+					"endedAt": 1792941659330,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p2",
+					"startedAt": 1792941659348,
+					"endedAt": 1792941660007,
+					"status": 429
+				},
+				{
+					"step": "p2",
+					"startedAt": 1792941662047,
+					"endedAt": 1792941662720,
+					"status": 429
+				},
+				{
+					"step": "p2",
+					"startedAt": 1792941666823,
+					"endedAt": 1792941668001,
+					"status": 429
+				},
+				{
+					"step": "p2",
+					"startedAt": 1792941676041,
+					"endedAt": 1792941679612,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p6",
+					"startedAt": 1792941679627,
+					"endedAt": 1792941694557,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p6",
+					"startedAt": 1792941694659,
+					"endedAt": 1792941707191,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p4",
+					"startedAt": 1792941707206,
+					"endedAt": 1792941709590,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p4",
+					"startedAt": 1792941709629,
+					"endedAt": 1792941711981,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p3",
+					"startedAt": 1792941711998,
+					"endedAt": 1792941773798,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "p3",
+					"startedAt": 1792941773822,
+					"endedAt": 1792941782300,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792941782337,
+					"endedAt": 1792941783778,
+					"status": 429
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792941785813,
+					"endedAt": 1792941786393,
+					"status": 429
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792941790422,
+					"endedAt": 1792941791017,
+					"status": 429
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792941799050,
+					"endedAt": 1792941813715,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792941813754,
+					"endedAt": 1792941830643,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792941830677,
+					"endedAt": 1792941837945,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w001",
+					"startedAt": 1792941837993,
+					"endedAt": 1792941852884,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792941852905,
+					"endedAt": 1792941853583,
+					"status": 429
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792941855606,
+					"endedAt": 1792941858164,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792941858199,
+					"endedAt": 1792941865410,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w002",
+					"startedAt": 1792941865457,
+					"endedAt": 1792941878866,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w003",
+					"startedAt": 1792941878884,
+					"endedAt": 1792941891928,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w003",
+					"startedAt": 1792941891974,
+					"endedAt": 1792941904541,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792941904595,
+					"endedAt": 1792941905476,
+					"status": 429
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792941907517,
+					"endedAt": 1792941919333,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w004",
+					"startedAt": 1792941919360,
+					"endedAt": 1792941934601,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w005",
+					"startedAt": 1792941934619,
+					"endedAt": 1792941937394,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w005",
+					"startedAt": 1792941937431,
+					"endedAt": 1792941944102,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w005",
+					"startedAt": 1792941944146,
+					"endedAt": 1792941969850,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w006",
+					"startedAt": 1792941969877,
+					"endedAt": 1792941971371,
+					"status": 429
+				},
+				{
+					"step": "w006",
+					"startedAt": 1792941973399,
+					"endedAt": 1792941982307,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w006",
+					"startedAt": 1792941982440,
+					"endedAt": 1792942001403,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w007",
+					"startedAt": 1792942001426,
+					"endedAt": 1792942004042,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w007",
+					"startedAt": 1792942004071,
+					"endedAt": 1792942008949,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792942008969,
+					"endedAt": 1792942011262,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w008",
+					"startedAt": 1792942011306,
+					"endedAt": 1792942025357,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w009",
+					"startedAt": 1792942025382,
+					"endedAt": 1792942026347,
+					"status": 429
+				},
+				{
+					"step": "w009",
+					"startedAt": 1792942028385,
+					"endedAt": 1792942029192,
+					"status": 429
+				},
+				{
+					"step": "w009",
+					"startedAt": 1792942033218,
+					"endedAt": 1792942036655,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w009",
+					"startedAt": 1792942036779,
+					"endedAt": 1792942049463,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w010",
+					"startedAt": 1792942049486,
+					"endedAt": 1792942053443,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w010",
+					"startedAt": 1792942053499,
+					"endedAt": 1792942073548,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792942073569,
+					"endedAt": 1792942074482,
+					"status": 429
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792942076514,
+					"endedAt": 1792942077373,
+					"status": 429
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792942081452,
+					"endedAt": 1792942082915,
+					"status": 429
+				},
+				{
+					"step": "w011",
+					"startedAt": 1792942090949,
+					"endedAt": 1792942091919,
+					"status": 429
+				},
+				{
+					"step": "w012",
+					"startedAt": 1792942091959,
+					"endedAt": 1792942111704,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w012",
+					"startedAt": 1792942111846,
+					"endedAt": 1792942132911,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w012",
+					"startedAt": 1792942132970,
+					"endedAt": 1792942135237,
+					"status": 429
+				},
+				{
+					"step": "w012",
+					"startedAt": 1792942137267,
+					"endedAt": 1792942138719,
+					"status": 429
+				},
+				{
+					"step": "w012",
+					"startedAt": 1792942142754,
+					"endedAt": 1792942144744,
+					"status": 429
+				},
+				{
+					"step": "w012",
+					"startedAt": 1792942152799,
+					"endedAt": 1792942153640,
+					"status": 429
+				},
+				{
+					"step": "w013",
+					"startedAt": 1792942153658,
+					"endedAt": 1792942163016,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w013",
+					"startedAt": 1792942163048,
+					"endedAt": 1792942174407,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792942174442,
+					"endedAt": 1792942180757,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w014",
+					"startedAt": 1792942180804,
+					"endedAt": 1792942192610,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w015",
+					"startedAt": 1792942192634,
+					"endedAt": 1792942193960,
+					"status": 429
+				},
+				{
+					"step": "w015",
+					"startedAt": 1792942195984,
+					"endedAt": 1792942197833,
+					"status": 429
+				},
+				{
+					"step": "w015",
+					"startedAt": 1792942201949,
+					"endedAt": 1792942203579,
+					"status": 429
+				},
+				{
+					"step": "w015",
+					"startedAt": 1792942211620,
+					"endedAt": 1792942213071,
+					"status": 429
+				},
+				{
+					"step": "w016",
+					"startedAt": 1792942213101,
+					"endedAt": 1792942213833,
+					"status": 429
+				},
+				{
+					"step": "w016",
+					"startedAt": 1792942215863,
+					"endedAt": 1792942225791,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w016",
+					"startedAt": 1792942228598,
+					"endedAt": 1792942238166,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w017",
+					"startedAt": 1792942238197,
+					"endedAt": 1792942245298,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w017",
+					"startedAt": 1792942245374,
+					"endedAt": 1792942278132,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w018",
+					"startedAt": 1792942278166,
+					"endedAt": 1792942280560,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w018",
+					"startedAt": 1792942280668,
+					"endedAt": 1792942289384,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w019",
+					"startedAt": 1792942289410,
+					"endedAt": 1792942301028,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w019",
+					"startedAt": 1792942301083,
+					"endedAt": 1792942544469,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "w019",
+					"startedAt": 1792942544498,
+					"endedAt": 1792942677318,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942677386,
+					"endedAt": 1792942678245,
+					"status": 429
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942680278,
+					"endedAt": 1792942682128,
+					"status": 429
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942686168,
+					"endedAt": 1792942688047,
+					"status": 429
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942696080,
+					"endedAt": 1792942716256,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942716279,
+					"endedAt": 1792942735816,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942735839,
+					"endedAt": 1792942737101,
+					"status": 429
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942739128,
+					"endedAt": 1792942739917,
+					"status": 429
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942743969,
+					"endedAt": 1792942746063,
+					"status": 429
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942754106,
+					"endedAt": 1792942760662,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942762754,
+					"endedAt": 1792942778955,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942778982,
+					"endedAt": 1792942781480,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t1",
+					"startedAt": 1792942784168,
+					"endedAt": 1792942790857,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t2",
+					"startedAt": 1792942793248,
+					"endedAt": 1792942809470,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t2",
+					"startedAt": 1792942809532,
+					"endedAt": 1792942810631,
+					"status": 429
+				},
+				{
+					"step": "t2",
+					"startedAt": 1792942812681,
+					"endedAt": 1792942814105,
+					"status": 429
+				},
+				{
+					"step": "t2",
+					"startedAt": 1792942818146,
+					"endedAt": 1792942833497,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "t2",
+					"startedAt": 1792942836069,
+					"endedAt": 1792942842915,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q01",
+					"startedAt": 1792942845658,
+					"endedAt": 1792942854584,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q01",
+					"startedAt": 1792942854621,
+					"endedAt": 1792942855648,
+					"status": 429
+				},
+				{
+					"step": "q01",
+					"startedAt": 1792942857681,
+					"endedAt": 1792942858935,
+					"status": 429
+				},
+				{
+					"step": "q01",
+					"startedAt": 1792942862987,
+					"endedAt": 1792942864912,
+					"status": 429
+				},
+				{
+					"step": "q01",
+					"startedAt": 1792942872967,
+					"endedAt": 1792942873760,
+					"status": 429
+				},
+				{
+					"step": "q02",
+					"startedAt": 1792942873792,
+					"endedAt": 1792942882872,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q03",
+					"startedAt": 1792942882899,
+					"endedAt": 1792942888162,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q04",
+					"startedAt": 1792942888190,
+					"endedAt": 1792942891279,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q05",
+					"startedAt": 1792942891318,
+					"endedAt": 1792942897078,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q06",
+					"startedAt": 1792942897107,
+					"endedAt": 1792942903813,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q06",
+					"startedAt": 1792942903838,
+					"endedAt": 1792942909177,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q07",
+					"startedAt": 1792942909201,
+					"endedAt": 1792942912114,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q07",
+					"startedAt": 1792942912138,
+					"endedAt": 1792942914513,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q08",
+					"startedAt": 1792942914538,
+					"endedAt": 1792942915452,
+					"status": 429
+				},
+				{
+					"step": "q08",
+					"startedAt": 1792942917480,
+					"endedAt": 1792942931687,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q08",
+					"startedAt": 1792942935733,
+					"endedAt": 1792942939617,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q09",
+					"startedAt": 1792942939642,
+					"endedAt": 1792942945339,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q10",
+					"startedAt": 1792942945362,
+					"endedAt": 1792942950278,
+					"status": 200,
+					"generationId": "gen"
+				},
+				{
+					"step": "q10",
+					"startedAt": 1792942950314,
+					"endedAt": 1792942954078,
+					"status": 200,
+					"generationId": "gen"
+				}
+			],
+			"engineLog": "2026-10-25T15:19:39.807Z [a] state loaded models=[] caps=0 seq=0\n2026-10-25T15:20:01.033Z [a] provider error (unknown; no rule): [...]\n2026-10-25T15:20:03.668Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:20:08.392Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:21:00.012Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:21:02.723Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:21:08.007Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:23:03.781Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:23:06.396Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:23:11.020Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:24:13.586Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:25:05.482Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:26:11.374Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:27:06.351Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:27:09.195Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:27:33.487Z [a] pin #1: 9 user message(s), 835 tokens (cap 20000)\n2026-10-25T15:27:33.489Z [a] cut #1 at 38 entry=266257b6 142225 -> 80650 (budget 183616, ratio 1.023)\n2026-10-25T15:27:54.485Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:27:57.378Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:28:02.917Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:28:11.928Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:28:55.239Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:28:58.721Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:29:04.746Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:29:13.642Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:29:40.792Z [a] pin #2: 15 user message(s), 1391 tokens (cap 20000)\n2026-10-25T15:29:40.793Z [a] cut #2 at 26 entry=6e0b7870 140357 -> 77231 (budget 183616, ratio 1.016)\n2026-10-25T15:29:53.962Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:29:57.835Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:30:03.588Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:30:13.074Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:30:13.835Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:31:41.071Z [a] pin #3: 20 user message(s), 1850 tokens (cap 20000)\n2026-10-25T15:31:41.072Z [a] cut #3 at 21 entry=cc2659ae 147128 -> 73771 (budget 183616, ratio 1.015)\n2026-10-25T15:35:44.474Z [a] length stop: continuation 1/3 (reasoning only, answer message)\n2026-10-25T15:37:57.321Z [a] length stop: the next usage sample is not judged for truncation\n2026-10-25T15:37:58.248Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:38:02.130Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:38:08.049Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:38:57.102Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:38:59.919Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:39:06.066Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:40:10.640Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:40:14.108Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:40:55.651Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:40:58.938Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:41:04.917Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:41:13.762Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:41:55.454Z [a] provider error (unknown; rate limit): [...]\n2026-10-25T15:42:11.694Z [a] provider error (unknown; no rule): [...]\n"
+		}
+	]
+}

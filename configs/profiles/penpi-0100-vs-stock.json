@@ -1,0 +1,42 @@
+{
+	"name": "penpi-0100-vs-stock",
+	"description": "PENpi 0.10.0 canonical head-to-head study: upstream stock Pi v1.6.0 (default built-in compaction) vs. PENpi 0.10.0 (non-compacting FIFO context engine with single local o200k_base BPE counter and verbatim context_search/context_recall), on task set v2 (30 interleaved paired sessions). Before a paid run, pin agents.candidate.commit to the PENpi 0.10.0 release commit, commit, and verify with `node src/cli.ts check`.",
+	"paid": true,
+	"models": "configs/models.openrouter-deepseek-pearl-research-fp4.json",
+	"arms": "configs/arms-release-gate-r2.json",
+	"armIds": [
+		"stock",
+		"candidate"
+	],
+	"sessions": "all",
+	"agents": {
+		"stock": {
+			"commit": "faac585884ae2c013a6b1400f3e9e77f10b34bac",
+			"note": "upstream Pi v1.6.0, the commit PENpi 0.10.0 is based on",
+			"build": {
+				"kind": "pi-release",
+				"version": "1.6.0"
+			}
+		},
+		"candidate": {
+			"commit": "2bf8c1561ee134ad52f4d2f2678214edfb00177f",
+			"note": "PENpi 0.10.0 release candidate (branch 0.10.0 @ 2bf8c1561)",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/decision-0100.json",
+	"decisionSha256": "cfd387f3c2eb4dab810930a969a2a2b789dd4546653b6646745b606e6654ab3f",
+	"taskset": {
+		"path": "taskset/taskset-v2.json",
+		"sha256": "248c8f09c455d2ccf2c9664017bdfb7214c284459de1e668862e3e9ccf4afb24"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Only for engine-file arms (prototype work). Candidate uses its build's built-in engine-only entry."
+	},
+	"concurrency": 2,
+	"orderSeed": "penpi-0.10.0-vs-stock",
+	"reruns": "subset"
+}

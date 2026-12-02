@@ -1,0 +1,105 @@
+{
+	"notes": [
+		"Decision version 4 (docs/proposal-decision-v4.md, all seven proposals adopted, with the external reviewer's notes on fixes-1 and, on fixes-2, its choice 3 for the floor with four changes; METHODS.md, \"Decision version 4\"). For runs that start after it is committed and pinned, on task set v2 (taskset/taskset-v2.json); the 0.6.0 release-gate run is the first. decision-v3.json and the earlier files stay frozen, and every published verdict stands as computed.",
+		"(1) Fixed floor (M1), partial for the 0.6.0 run (the reviewer's choice 3): a gate on the run whether or not NOISY BASELINE is raised. The candidate's exact fact recall without f05 at most 3 points, and its module-reading compliance on t1 at most 5 points, below r2's candidate (release-gate-0.5.0-rc5-r2) read under this decision: 30 pairs, 265/270 facts without f05, 29/30 compliant t1 tasks, its probes the validity scan flags left out (none). Once r2 reads as pinned on its own 30 pairs, both runs are read on the sessions kept in both (the review of fixes-3): with every pair kept, the same figures. Task set v2 changed only t2's tip, which gave f05 away, so these are the items the two versions share. The reference is pinned by the digest of its run.json and units/ (inputsSha256) and by those figures; a reference that is not found, does not hash as pinned or does not read as pinned is not evaluated, and the run is repeated. From the first passing run on task set v2, the full floor applies against that run, named in a later version.",
+		"(2) NOISY BASELINE (M1), pre-registered (review): flagged when stock's compaction summary in force at the probes holds fewer than 5 of the session's 10 planted values (whole tokens) in more than 3 units (test b, as frozen). A unit's summary is read only when its session file's compactions before the probes are, in order, the ones Pi reported in its event stream (first kept entry and summary length): the agent can append to its session file. A unit that does not match makes (b) not evaluated. Test (a), stock's recall against its earlier gate runs, does not apply: stock is a new build (Pi v1.4.0) with no earlier gate run. A flagged run's verdict also needs the fixed floor, which the 0.6.0 run has (1); the flag labels the verdict.",
+		"(3) Rule A, symmetric (M3): the arm's own failures also include a request Pi or the engine let through that the provider refused as too long, in either arm (the candidate's engine.log classification context-overflow or combined-output-caused; stock's error text, Pi's overflow patterns and HTTP 413), and, for the candidate, any planner error, beside an unrecovered overflow, a refused run and a failed cut. The guard (rule C) counts as before.",
+		"(4) Client errors (minor 2): a probe whose final error is a 4xx other than 401, 402, 403, 404, 408 and 429 is an arm failure in either arm: the unit stays valid, the probe scores a miss or a failure, and the summary names the error. 413 is the arm's. 401 to 404 (key, credits, account, model or route) stay infrastructure.",
+		"(5) Module not found (minor 3): in both readings, a task whose module was not found counts as not compliant, timed-out tasks included; the summary gives the count and where the module and checker readings disagree. A task that added files none of the rules applies to keeps n/a for that rule.",
+		"(6) Strict scorer (minor 10): an exact match requires an answer line: ANSWER in any case with the colon required, markdown variants allowed (a heading, a quote or list mark, bold). A reply without one scores \"no answer\", counted in both readings; no substring fallback in exact, and the normalized reading finds the value only as a whole token, reported, not gated.",
+		"(7) Readings named in the gate (minors 4 and 11): a unit with more than 10% of its generations not returned by OpenRouter, any generation returned with no provider name, or more than one serving endpoint (a change of quantization) is flagged beside the off-pin rule, not gated; the gate's headline gives the normalized figure and the session-level paired interval beside the gated exact figure and Newcombe's interval.",
+		"Fail closed (review of fixes-2, M3): a test of this version that cannot be evaluated (a named run not found or not as pinned, nothing to compare) makes a PASS read REPEAT RUN, unless this file names why it does not apply (noisyBaseline.notApplicable).",
+		"Unchanged from version 3: the six gates' thresholds, pair exclusions and REPEAT RUN, timeouts by cause, the content check, the guard, the same-day design. The harness fixes of fixes-2, fixes-3 and fixes-4 (the reviews of fixes-1, fixes-2 and fixes-3) apply under every version.",
+		"Stock moves from Pi v1.1.0 to v1.4.0 for the 0.6.0 run. Pi 1.4.0 changes stock's compaction summaries (no output caps; thinking no longer sent for summarizing) and treats HTTP 413 as overflow. Its earlier gate runs ran on 1.1.0, so test (a) of NOISY BASELINE does not apply to it (2); test (b) reads its own summaries."
+	],
+	"version": 4,
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"timeouts": "by-cause",
+	"armFailures": true,
+	"armFailureKinds": "symmetric",
+	"scorer": "strict",
+	"moduleNotFound": "not compliant",
+	"clientErrors": "arm failure",
+	"fixedFloor": {
+		"reference": {
+			"run": "release-gate-0.5.0-rc5-r2",
+			"arm": "candidate",
+			"why": "the last candidate that passed a release gate (0.5.0 r2), on task set v1 of the same seed; the items task set v2 did not change",
+			"inputsSha256": "5cc8f81d52b8b4a45b813c800ba9c40fe6ecf27766d15694349527b74df9685a",
+			"expected": {
+				"pairs": 30,
+				"facts": {
+					"k": 265,
+					"n": 270
+				},
+				"compliance": {
+					"k": 29,
+					"n": 30
+				}
+			},
+			"leaveOutFacts": [
+				"f05"
+			],
+			"tasks": [
+				"t1"
+			],
+			"sameSeed": true,
+			"leaveOutFlagged": true
+		},
+		"factPoints": 0.03,
+		"compliancePoints": 0.05,
+		"reading": "module"
+	},
+	"noisyBaseline": {
+		"earlierRuns": [],
+		"maxFactDrop": 0.1,
+		"summaryValues": {
+			"k": 5,
+			"m": 3
+		},
+		"whenFlagged": "floor or repeat",
+		"notApplicable": {
+			"a": "stock is a new build (Pi v1.4.0) with no earlier gate run: its recall has no history to fall from"
+		}
+	},
+	"providerPinFlag": {
+		"maxNotReturned": 0.1,
+		"noProviderName": "flag",
+		"endpoints": "flag"
+	},
+	"headline": true,
+	"shipGate": {
+		"treatment": "candidate",
+		"baseline": "stock",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		},
+		"noSummarization": true,
+		"taskMargin": 0.05,
+		"summarization": {
+			"contentCheck": true,
+			"auxiliary": []
+		}
+	},
+	"comparisons": [
+		[
+			"candidate-high",
+			"stock-high"
+		],
+		[
+			"engine",
+			"stock"
+		],
+		[
+			"engine-high",
+			"stock-high"
+		]
+	]
+}

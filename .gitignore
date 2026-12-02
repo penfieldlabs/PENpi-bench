@@ -1,0 +1,5 @@
+node_modules/
+runs/
+pi/
+*.tar.gz
+.DS_Store

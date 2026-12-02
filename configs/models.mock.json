@@ -1,0 +1,96 @@
+{
+	"name": "mock",
+	"description": "The local mock model (mock/server.ts), for the free mock mode and the harness's own tests. scripts/mock.sh starts it and exports BENCH_MOCK_BASE_URL. Requests go through the unit's billing proxy to the mock, which also answers OpenRouter's generation lookup, so mock runs exercise the billed-cost path end to end (the mock bills 1.5x its list price). scripts/mock.sh draws a random BENCH_MOCK_KEY that the mock requires; the unit's proxy adds it and the agent sees a placeholder, as with the real key (review R4). primary is a 64k-window model so a mock run is quick; primaryHigh is the same model (the mock has no thinking); long is a 1M-window model. The list prices are GLM-5.3-Flash's OpenRouter catalog prices (2026-10-11); nothing real is billed.",
+	"requiredEnv": [
+		"BENCH_MOCK_BASE_URL",
+		"BENCH_MOCK_KEY"
+	],
+	"piModelsJson": {
+		"providers": {
+			"bench-mock": {
+				"baseUrl": "${BENCH_OPENROUTER_URL}",
+				"api": "openai-completions",
+				"apiKey": "$BENCH_MOCK_KEY",
+				"headers": {
+					"X-Bench-Unit": "${BENCH_UNIT_ID}"
+				},
+				"models": [
+					{
+						"id": "mock-64k",
+						"name": "mock 64k",
+						"reasoning": false,
+						"input": [
+							"text"
+						],
+						"contextWindow": 65536,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.15,
+							"output": 0.5,
+							"cacheRead": 0.03,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"openRouterRouting": {
+								"order": [
+									"mock"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					},
+					{
+						"id": "mock-1m",
+						"name": "mock 1M",
+						"reasoning": false,
+						"input": [
+							"text"
+						],
+						"contextWindow": 1048576,
+						"maxTokens": 16384,
+						"cost": {
+							"input": 0.15,
+							"output": 0.5,
+							"cacheRead": 0.03,
+							"cacheWrite": 0
+						},
+						"compat": {
+							"openRouterRouting": {
+								"order": [
+									"mock"
+								],
+								"allow_fallbacks": false
+							},
+							"supportsDeveloperRole": false
+						}
+					}
+				]
+			}
+		}
+	},
+	"roles": {
+		"primary": {
+			"provider": "bench-mock",
+			"model": "mock-64k",
+			"thinking": "off"
+		},
+		"primaryHigh": {
+			"provider": "bench-mock",
+			"model": "mock-64k",
+			"thinking": "off"
+		},
+		"long": {
+			"provider": "bench-mock",
+			"model": "mock-1m",
+			"thinking": "off"
+		}
+	},
+	"promptTimeoutMs": 600000,
+	"billing": {
+		"kind": "openrouter",
+		"upstream": "${BENCH_MOCK_BASE_URL}",
+		"provider": "Mock",
+		"keyEnv": "BENCH_MOCK_KEY"
+	}
+}

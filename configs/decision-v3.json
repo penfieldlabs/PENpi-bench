@@ -1,0 +1,46 @@
+{
+	"notes": [
+		"Decision version 3 (the arm-failure rule, from the external reviewer's reply on PR #37). For runs that start after it is committed. It was written after the stopped Oct 25 run (release-gate-0.5.0-rc5) and before the rerun r2, whose gate it is. decision-v2.json and decision.json stay frozen; their readings of the same data are written beside this one as separate files (summarize --decision), and all three are published.",
+		"Why: on Oct 25, stock s28 missed its filler target (2 compactions after 120 filler steps, target 3) because 106 of its own compactions failed (\"Context overflow recovery failed: Summarization failed: generation hit the token cap and the summary is incomplete\"); its 36 replies with a 429 were all retried. Version 2 drops such a pair as invalid, which hides a failure of the arm under test as if it were infrastructure.",
+		"Changes from decision-v2.json: (A) arm failure: a unit that misses its filler target, or that the per-unit guard ends, is an arm failure when the arm's own context management failed during the unit at least once for a reason other than a provider refusal (stock: a compaction that ended with an error; candidate: an overflow the engine did not recover (engine.log \"overflow retry budget exhausted\"), a refused run (the system prompt and header do not fit the input budget, or the engine refusing to run), or a failed cut (engine.log \"context_with_system error\")). The unit stays valid and the pair is kept; each of its probes scores a miss (fact) or a failure (task, every rule broken), as version 2 does for model-side timeouts; the summary lists every arm failure with the unit and the reason. (B) provider refusal: a failed attempt whose error, after Pi's retries, is a 429, a 5xx, an upstream or idle timeout, or no response (OpenRouter's bare \"Provider returned error\", with no status, no content and no usage, is one). A unit whose every failure is a refusal is infrastructure: invalid, the pair dropped (watchdog v3 still stops the run on a 429 drop). A unit that misses its target with no failure at all stays invalid (the filler ran short), as in version 2. (C) per-unit guard (harness, src/armfail.ts GUARD_FAILURES): the filler ends once the arm's context management has failed 10 times in the unit (5 times the most seen in a valid unit: Oct 18 s07 had 2; Oct 25 s05, s12 and s22 had 1 each); the reason is recorded (\"filler stopped: 10 failed compactions\"), the probes are skipped, and A and B classify the unit.",
+		"Everything else as in decision-v2.json."
+	],
+	"version": 3,
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"timeouts": "by-cause",
+	"armFailures": true,
+	"shipGate": {
+		"treatment": "candidate",
+		"baseline": "stock",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		},
+		"noSummarization": true,
+		"taskMargin": 0.05,
+		"summarization": {
+			"contentCheck": true,
+			"auxiliary": []
+		}
+	},
+	"comparisons": [
+		[
+			"candidate-high",
+			"stock-high"
+		],
+		[
+			"engine",
+			"stock"
+		],
+		[
+			"engine-high",
+			"stock-high"
+		]
+	]
+}
