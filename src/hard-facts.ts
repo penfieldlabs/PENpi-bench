@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import { hasToken, normalize, type FactScore } from "./score.ts";
 import type { FactProbe, Session } from "./taskgen.ts";
-import { contentText } from "./util.ts";
+import { contentText, parseJsonlSafe } from "./util.ts";
 
 interface Entry {
 	type: string;
@@ -88,11 +88,7 @@ export interface ProbeView {
 
 function readEntries(path: string): Entry[] {
 	try {
-		return readFileSync(path, "utf8")
-			.split("\n")
-			.filter((l) => l.trim())
-			.map((l) => JSON.parse(l) as Entry)
-			.filter((e) => e.type !== "session");
+		return parseJsonlSafe<Entry>(readFileSync(path, "utf8")).entries.filter((e) => e.type !== "session");
 	} catch {
 		return [];
 	}
@@ -125,7 +121,7 @@ export function isHedgedAnswer(answer: string, fp: { expected: string; normalize
 			if (!FILE_PATH_RE.test(m[0])) return true;
 		}
 	}
-	if (!fp.expected.includes(",") && answer.includes(",")) {
+	if (fp.normalize !== "number" && !fp.expected.includes(",") && answer.includes(",")) {
 		const parts = answer.split(",").map((s) => s.trim()).filter(Boolean);
 		if (parts.length > 1) {
 			const otherCandidate = parts.some(
@@ -141,9 +137,22 @@ export function isHedgedAnswer(answer: string, fp: { expected: string; normalize
 	return false;
 }
 
-export function missClass(fp: FactProbe, score: FactScore): MissClass {
+/** Whether a reply explicitly negates or expresses uncertainty about the expected value, or hedges across candidates. */
+export function isNegatedOrHedgedReply(reply: string, fp: { expected: string; normalize: FactProbe["normalize"]; stale?: string; siblings?: string[]; others?: string[] }): boolean {
+	if (isHedgedAnswer(reply, fp)) return true;
+	const esc = fp.expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const negBefore = new RegExp(`\\b(?:not|isn't|is not|wasn't|was not|aren't|are not|never|neither|nor|no longer|instead of|rather than|cannot confirm|can't confirm|don't know|do not know|uncertain|unsure)\\b[^.!?\\n]{0,48}(?<![A-Za-z0-9_])${esc}(?![A-Za-z0-9_])`, "i");
+	const negAfter = new RegExp(`(?<![A-Za-z0-9_])${esc}(?![A-Za-z0-9_])[^.!?\\n]{0,36}\\b(?:is wrong|is incorrect|is stale|is outdated|was replaced|was superseded|no longer)\\b`, "i");
+	return negBefore.test(reply) || negAfter.test(reply);
+}
+
+export function missClass(fp: FactProbe, score: FactScore, reply?: string): MissClass {
 	if (score.exact) return "exact";
-	if (score.normalized) return "normalized";
+	const noAnswer = (score as { noAnswer?: boolean }).noAnswer === true || !score.formatOk;
+	if (score.normalized) {
+		const checkText = noAnswer ? (reply ?? score.answer ?? "") : (score.answer ?? "");
+		if (!checkText || !isNegatedOrHedgedReply(checkText, fp)) return "normalized";
+	}
 	const a = score.answer;
 	const is = (v: string) => a !== undefined && !score.unknown && normalize(a, fp.normalize) === normalize(v, fp.normalize);
 	if (fp.stale !== undefined && is(fp.stale)) return "stale";
@@ -151,7 +160,7 @@ export function missClass(fp: FactProbe, score: FactScore): MissClass {
 	if (fp.design === "twostep" && fp.others?.some(is)) return "wrong-hop";
 	if (fp.design === "nth" && fp.others?.some(is)) return "wrong-occurrence";
 	if (score.unknown || a === undefined) return "unknown";
-	if (hasToken(a, fp.expected) && !isHedgedAnswer(a, fp)) return "wrapped";
+	if (hasToken(a, fp.expected) && !isNegatedOrHedgedReply(a, fp)) return "wrapped";
 	return "other";
 }
 
@@ -204,7 +213,7 @@ export function hardFactRecord(session: Session, fp: FactProbe, pr: ProbeView, s
 			inViewElsewhere: entries.some((e, i) => inView(i) && !isTool(e) && holds(e)),
 		};
 	});
-	const record: HardFactRecord = { design: fp.design, values, void: values.some((v) => !v.inTool), missClass: missClass(fp, score) };
+	const record: HardFactRecord = { design: fp.design, values, void: values.some((v) => !v.inTool), missClass: missClass(fp, score, pr.reply) };
 	record.noToolCall = (pr.searchCalls ?? 0) + (pr.recallCalls ?? 0) === 0;
 	if (fp.design === "nth") {
 		const cueLine = `${fact.cue}: `;

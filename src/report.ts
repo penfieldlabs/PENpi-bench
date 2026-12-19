@@ -19,7 +19,7 @@ import { complianceGate, compliant } from "./compliance.ts";
 import { type DecisionFile, loadDecision } from "./config.ts";
 import { newcombe, zFor } from "./stats.ts";
 import { renderReplay, replayRun } from "./replay.ts";
-import { buildTrees, loadResults, pinnedDecisionPath, REPORT_ONLY_VERDICT, summarizeRun, summaryWriteProblem } from "./summarize.ts";
+import { buildTrees, loadResults, pinnedDecisionPath, prepareArms, REPORT_ONLY_VERDICT, summarizeRun, summaryWriteProblem } from "./summarize.ts";
 import type { TaskProbeResult, UnitResult } from "./unit.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -293,14 +293,17 @@ export function reportRun(runDir: string, opts: { treatment?: string; decisionPa
 	const decisions = summary.json.decisions as Array<{ rule: string; verdict: string; detail: string[] }>;
 	const gate = decisions[0];
 
-	// Contingency: the compliance gate's shortfall in tasks, and the A sessions behind the difference.
+	// Contingency: the compliance gate's shortfall in tasks, and the A sessions behind the difference (using prepared arms).
 	const g = decision.shipGate;
+	const preparedOwn = prepareArms(runDir, results, decision, run).byArm;
 	const baseline = (() => {
-		const own = results.filter((r) => r.arm === g.baseline);
+		const own = preparedOwn.get(g.baseline) ?? [];
 		if (own.length || !opts.baselineRun) return own;
-		return loadResults(opts.baselineRun).filter((r) => r.arm === g.baseline);
+		const baseRaw = loadResults(opts.baselineRun).filter((r) => r.arm === g.baseline);
+		const baseRun = existsSync(join(opts.baselineRun, "run.json")) ? (JSON.parse(readFileSync(join(opts.baselineRun, "run.json"), "utf8")) as Record<string, unknown>) : {};
+		return prepareArms(opts.baselineRun, baseRaw, decision, baseRun).byArm.get(g.baseline) ?? [];
 	})();
-	const T = results.filter((r) => r.arm === treatment);
+	const T = preparedOwn.get(treatment) ?? [];
 	/** rerunAllowed: false under the frozen release-gate rules (pairs), which never patch a run. */
 	let contingency: { gateOk: boolean; shortfall: number; rerun: string[]; rerunAllowed: boolean; note: string } | undefined;
 	if (g.compliance && T.length && baseline.length) {

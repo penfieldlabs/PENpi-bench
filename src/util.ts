@@ -3,8 +3,8 @@
  * size-capping used when writing event logs.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** cyrb128: string -> four 32-bit seeds. */
 function cyrb128(str: string): [number, number, number, number] {
@@ -209,5 +209,152 @@ export function treeSha256(root: string): { sha256: string; files: number } {
 	walk(root);
 	const list = files.map((f) => `${relative(root, f).split(sep).join("/")}\0${sha256File(f)}\n`).sort();
 	return { sha256: sha256(list.join("")), files: files.length };
+}
+
+/** Whether every path segment from `root` down to `target` exists without traversing a symlink, and `target` stays inside `root`. */
+function noSymlinkComponents(root: string, target: string): boolean {
+	const r = resolve(root);
+	const t = resolve(target);
+	const rel = relative(r, t);
+	if (!rel || rel.startsWith("..") || isAbsolute(rel)) return false;
+	const parts = rel.split(sep).filter(Boolean);
+	let cur = r;
+	for (const part of parts) {
+		cur = join(cur, part);
+		try {
+			if (lstatSync(cur).isSymbolicLink()) return false;
+		} catch {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Safely read a regular file from an agent-writable tree without following symlinks, hanging on FIFOs,
+ * or reading unbounded files. Returns `undefined` if missing, symlinked, non-regular, outside `root`, or larger than `maxBytes`.
+ */
+export function safeReadFileSync(filePath: string, opts: { root?: string; maxBytes?: number } = {}): Buffer | undefined {
+	const maxBytes = opts.maxBytes ?? 16 * 1024 * 1024;
+	if (opts.root && !noSymlinkComponents(opts.root, filePath)) return undefined;
+	let fd: number | undefined;
+	try {
+		fd = openSync(filePath, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK);
+		const st = fstatSync(fd);
+		if (!st.isFile() || st.size > maxBytes) return undefined;
+		const chunks: Buffer[] = [];
+		const buf = Buffer.allocUnsafe(Math.min(65_536, Math.max(1024, st.size || 4096)));
+		let total = 0;
+		while (true) {
+			const n = readSync(fd, buf, 0, buf.length, null);
+			if (n <= 0) break;
+			total += n;
+			if (total > maxBytes) return undefined;
+			chunks.push(Buffer.from(buf.subarray(0, n)));
+		}
+		return Buffer.concat(chunks, total);
+	} catch {
+		return undefined;
+	} finally {
+		if (fd !== undefined) {
+			try {
+				closeSync(fd);
+			} catch {}
+		}
+	}
+}
+
+/** UTF-8 variant of `safeReadFileSync`. */
+export function safeReadTextSync(filePath: string, opts: { root?: string; maxBytes?: number } = {}): string | undefined {
+	const buf = safeReadFileSync(filePath, opts);
+	return buf ? buf.toString("utf8") : undefined;
+}
+
+/**
+ * Safely write a file inside an agent-writable `root` without following any symlink on intermediate directories
+ * or the target file itself (removing hostile symlinks/FIFOs at target or intermediate segments first).
+ */
+export function safeWriteFileSync(root: string, relPath: string, content: string | Buffer): void {
+	const r = resolve(root);
+	const target = resolve(r, relPath);
+	const rel = relative(r, target);
+	if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error(`safeWriteFileSync: path escapes root: ${relPath}`);
+	const parts = rel.split(sep).filter(Boolean);
+	let cur = r;
+	for (let i = 0; i < parts.length - 1; i++) {
+		cur = join(cur, parts[i]);
+		let st: ReturnType<typeof lstatSync> | undefined;
+		try {
+			st = lstatSync(cur);
+		} catch {}
+		if (st) {
+			if (st.isSymbolicLink() || !st.isDirectory()) {
+				rmSync(cur, { recursive: true, force: true });
+				mkdirSync(cur);
+			}
+		} else {
+			mkdirSync(cur);
+		}
+	}
+	try {
+		const st = lstatSync(target);
+		if (st.isSymbolicLink() || !st.isFile()) rmSync(target, { recursive: true, force: true });
+	} catch {}
+	const data = typeof content === "string" ? Buffer.from(content, "utf8") : content;
+	const fd = openSync(target, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC | fsConstants.O_NOFOLLOW, 0o644);
+	try {
+		let off = 0;
+		while (off < data.length) {
+			off += writeSync(fd, data, off, data.length - off);
+		}
+	} finally {
+		closeSync(fd);
+	}
+}
+
+/**
+ * Safely remove a path inside an agent-writable `root` without traversing symlinked parent directories.
+ * Unlinks regular files and dangling/non-dangling symlinks at the target itself.
+ */
+export function safeRemoveFileSync(root: string, relPath: string): boolean {
+	const r = resolve(root);
+	const target = resolve(r, relPath);
+	const rel = relative(r, target);
+	if (!rel || rel.startsWith("..") || isAbsolute(rel)) return false;
+	const parts = rel.split(sep).filter(Boolean);
+	let cur = r;
+	for (let i = 0; i < parts.length - 1; i++) {
+		cur = join(cur, parts[i]);
+		try {
+			const st = lstatSync(cur);
+			if (st.isSymbolicLink() || !st.isDirectory()) return false;
+		} catch {
+			return false;
+		}
+	}
+	try {
+		const st = lstatSync(target);
+		if (st.isDirectory() && !st.isSymbolicLink()) rmSync(target, { recursive: true, force: true });
+		else unlinkSync(target);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** Parse newline-delimited JSON defensively: skips truncated or corrupt lines instead of crashing analysis. */
+export function parseJsonlSafe<T = unknown>(text: string): { entries: T[]; corruptLines: number } {
+	const entries: T[] = [];
+	let corruptLines = 0;
+	for (const raw of text.split("\n")) {
+		const line = raw.trim();
+		if (!line) continue;
+		try {
+			entries.push(JSON.parse(line) as T);
+		} catch {
+			corruptLines++;
+		}
+	}
+	return { entries, corruptLines };
 }
 

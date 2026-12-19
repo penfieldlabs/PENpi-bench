@@ -73,9 +73,11 @@ test("model-call errors: an auth error anywhere, or a plant step's model-call er
 	assert.match(modelCallProblems([ok, auth]).invalid.join(";"), /authentication errors.*w002/);
 	const plant = { id: "a3", phase: "plant", requests: 1, stopReasons: ["error"], errors: ["500 upstream"] };
 	assert.match(modelCallProblems([plant]).invalid.join(";"), /plant steps without a usable response .*a3:error/);
-	// The bench's own timeout is left to the decision's timeout rules; a filler model-call error is a warning.
-	const timedOut = { id: "a4", phase: "plant", requests: 4, stopReasons: ["length", "aborted"], errors: ["Request was aborted"], timedOut: true };
-	assert.deepEqual(modelCallProblems([timedOut]).invalid, []);
+	// A timed-out plant step invalidates the unit (plant files are deleted right after plant); a timed-out filler step is left to filler rules.
+	const timedOutPlant = { id: "a4", phase: "plant", requests: 4, stopReasons: ["length", "aborted"], errors: ["Request was aborted"], timedOut: true };
+	assert.match(modelCallProblems([timedOutPlant]).invalid.join(";"), /plant steps timed out.*a4/);
+	const timedOutFiller = { id: "w002", phase: "filler", requests: 4, stopReasons: ["length", "aborted"], errors: ["Request was aborted"], timedOut: true };
+	assert.deepEqual(modelCallProblems([timedOutFiller]).invalid, []);
 	const filler = { id: "w003", phase: "filler", requests: 4, stopReasons: ["toolUse", "error"], errors: ["The operation was aborted"] };
 	const r = modelCallProblems([filler]);
 	assert.deepEqual(r.invalid, []);

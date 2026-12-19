@@ -28,6 +28,9 @@ export function modelCallProblems(steps: StepErrors[]): { invalid: string[]; war
 	const failed = (s: StepErrors) => !s.timedOut && (s.requests === 0 || s.stopReasons.at(-1) === "error" || s.stopReasons.at(-1) === "aborted");
 	const plant = steps.filter((s) => s.phase === "plant" && failed(s));
 	if (plant.length) invalid.push(`plant steps without a usable response (model-call error): ${plant.map((s) => `${s.id}:${s.stopReasons.at(-1) ?? "no request"}`).join(", ")}`);
+	// Plant files are deleted immediately after the plant/replant phase, so a timed-out plant step can never be recovered.
+	const plantTimedOut = steps.filter((s) => s.phase === "plant" && s.timedOut);
+	if (plantTimedOut.length) invalid.push(`plant steps timed out before plant files were removed: ${plantTimedOut.map((s) => s.id).join(", ")}`);
 	const filler = steps.filter((s) => s.phase === "filler" && failed(s));
 	if (filler.length) warnings.push(`filler steps that ended on a model-call error: ${filler.map((s) => s.id).join(", ")}`);
 	return { invalid, warnings };

@@ -29,7 +29,7 @@ function listedFiles(detail: string): string[] {
 export function ruleOk(task: TaskProbeResult, rule: Rule, reading: Reading): boolean | null {
 	// Decision version 3: a task that never ran (an arm failure) breaks every rule in both readings; so does one that
 	// ran and timed out, or ran in an arm-failure unit (fixes-2, review minor: the version 3 note says every rule).
-	if (task.notRun || task.rulesBroken) return false;
+	if (task.notRun || task.rulesBroken || task.noModule) return false;
 	const c: ConstraintResult | undefined = task.score.constraints.find((x) => x.type === rule);
 	if (!c || c.ok === null) return null;
 	if (reading === "checker" || c.ok) return c.ok;

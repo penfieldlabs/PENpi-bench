@@ -223,25 +223,47 @@ export const GUARD_REASON = "[bench isolation] refused: this path is outside wha
 /** A Pi extension (the session-file hole) that refuses Pi's in-process file tools (read, write, edit, grep, find, ls and any other
  * tool with a path, all but bash and the context tools) a path in or above a hidden one, by its real path. */
 export function toolGuardSource(blocked: string[]): string {
+	const list = [...new Set([...blocked, "/proc"])];
 	return `// The bench's tool guard (the session-file hole, src/isolation.ts). Generated per unit.
-import { existsSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, resolve } from "node:path";
-const BLOCKED = ${JSON.stringify(blocked)};
+import { lstatSync, readlinkSync } from "node:fs";
+import { isAbsolute, join, resolve } from "node:path";
+const BLOCKED = ${JSON.stringify(list)};
 const REASON = ${JSON.stringify(GUARD_REASON)};
-function real(p) {
-	let at = p;
-	let rest = "";
-	while (!existsSync(at) && dirname(at) !== at) {
-		rest = "/" + basename(at) + rest;
-		at = dirname(at);
-	}
-	try {
-		return realpathSync(at) + rest;
-	} catch {
-		return p;
-	}
-}
 const within = (a, b) => a === b || a.startsWith(b === "/" ? "/" : b + "/");
+function real(p) {
+	let cur = resolve(p);
+	for (let hops = 0; hops < 40; hops++) {
+		const parts = cur.split("/").filter(Boolean);
+		let prefix = "/";
+		let expanded = false;
+		for (let i = 0; i < parts.length; i++) {
+			const next = join(prefix, parts[i]);
+			if (BLOCKED.some((b) => within(next, b))) return null;
+			let st;
+			try {
+				st = lstatSync(next);
+			} catch (err) {
+				if (err && err.code === "ENOENT") return join(prefix, ...parts.slice(i));
+				return null;
+			}
+			if (st.isSymbolicLink()) {
+				let target;
+				try {
+					target = readlinkSync(next);
+				} catch {
+					return null;
+				}
+				const resolved = isAbsolute(target) ? target : resolve(prefix, target);
+				cur = join(resolved, ...parts.slice(i + 1));
+				expanded = true;
+				break;
+			}
+			prefix = next;
+		}
+		if (!expanded) return prefix;
+	}
+	return null;
+}
 export default function (pi) {
 	pi.on("tool_call", (event, ctx) => {
 		const name = String(event.toolName ?? "");
@@ -253,7 +275,7 @@ export default function (pi) {
 		for (const p of paths) {
 			const expanded = p === "~" ? home : p.startsWith("~/") ? home + p.slice(1) : p;
 			const abs = real(isAbsolute(expanded) ? expanded : resolve(ctx?.cwd ?? process.cwd(), expanded));
-			if (BLOCKED.some((b) => within(abs, b) || within(b, abs))) return { block: true, reason: REASON };
+			if (abs === null || BLOCKED.some((b) => within(abs, b) || within(b, abs))) return { block: true, reason: REASON };
 		}
 		return undefined;
 	});
@@ -351,6 +373,8 @@ export function nodeRuntime(execPath = process.execPath): string[] {
 		prefix === "/root" ||
 		prefix === "/tmp" ||
 		prefix === "/var/tmp" ||
+		prefix === "/run/user" ||
+		/^\/run\/user\/[^/]+$/.test(prefix) ||
 		/^\/(?:home|Users)\/[^/]+(?:\/\.local)?$/.test(prefix);
 	return [tooBroad ? real : prefix];
 }

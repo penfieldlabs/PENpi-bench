@@ -1,6 +1,6 @@
 {
 	"name": "penpi-bench",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"private": true,
 	"type": "module",
 	"description": "Benchmark of a coding agent with and without a context engine, on long sessions that force context cuts: fact recall, task success and rule compliance after content leaves the window, with billed cost.",

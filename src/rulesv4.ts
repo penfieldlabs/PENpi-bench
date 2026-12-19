@@ -16,8 +16,8 @@
  *   providerPinFlag, headline  (7)  two reported readings named in the gate
  */
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
 import { type FactScore, hasToken, normalize } from "./score.ts";
 import type { Normalizer, TaskSet } from "./taskgen.ts";
 import type { FactProbeResult, TaskProbeResult, UnitResult } from "./unit.ts";
@@ -32,19 +32,24 @@ import { contentText, readJson, sha256File } from "./util.ts";
  * value" (no colon) and "Answering ..." are not answer lines.
  */
 export function extractAnswerStrict(text: string): string | undefined {
-	// A numbered list mark ("1. ANSWER: v") and single emphasis ("*Answer*: v", "_ANSWER_:") are list and markdown
-	// variants too (fixes-3, review minor; METHODS allows them).
-	const matches = [...text.matchAll(/^[ \t>*_#-]*(?:\d{1,3}[.)][ \t]+[ \t>*_#-]*)?(`?)(?:\*\*|\*|__|_)?ANSWER(?:\*\*|\*|__|_)?:(?:\*\*|\*|__|_)?[ \t]*(.*?)[ \t]*$/gim)];
+	// A numbered list mark ("1. ANSWER: v") and emphasis ("**ANSWER: v**", "**Answer**: v", "*Answer*: v", "_ANSWER_:")
+	// are list and markdown variants allowed by METHODS.
+	const matches = [...text.matchAll(/^[ \t>#-]*(?:(?:\d{1,3}[.)]|[*-])[ \t]+[ \t>#-]*)?(`?)(\*\*|\*|__|_)?ANSWER(\*\*|\*|__|_)?\:(\*\*|\*|__|_)?[ \t]*(.*?)[ \t]*$/gim)];
 	if (matches.length === 0) return undefined;
-	const [, tick, raw] = matches[matches.length - 1];
+	const [, tick, openMark, midMark, postMark, raw0] = matches[matches.length - 1];
+	let raw = raw0;
+	// "`ANSWER: value`": the closing backtick belongs to the line, not the value.
 	const odd = (raw.match(/`/g)?.length ?? 0) % 2 === 1;
-	return unwrap(tick && raw.endsWith("`") && odd ? raw.slice(0, -1) : raw);
+	if (tick && raw.endsWith("`") && odd) raw = raw.slice(0, -1).trim();
+	// "**ANSWER: value**": when emphasis opened before ANSWER and was not closed before the value, strip the closing mark.
+	if (openMark && !midMark && !postMark && raw.endsWith(openMark)) raw = raw.slice(0, -openMark.length).trim();
+	return unwrap(raw);
 }
 
 function unwrap(value: string): string {
 	let v = value.trim();
-	for (let i = 0; i < 2; i++) {
-		const m = /^([`"'*])([\s\S]*)\1$/.exec(v);
+	for (let i = 0; i < 3; i++) {
+		const m = /^(\*\*|__|[`"'*])([\s\S]*)\1$/.exec(v);
 		if (!m) break;
 		v = m[2].trim();
 	}
@@ -184,18 +189,45 @@ export function compactionsBeforeProbes(text: string, probePrompts: Set<string>)
 	const out: CompactionEntry[] = [];
 	for (const line of text.split("\n")) {
 		if (!line.trim()) continue;
-		const e = JSON.parse(line) as { type: string; message?: { role?: string; content?: unknown } } & CompactionEntry;
+		let e: { type: string; message?: { role?: string; content?: unknown } } & CompactionEntry;
+		try {
+			e = JSON.parse(line) as { type: string; message?: { role?: string; content?: unknown } } & CompactionEntry;
+		} catch {
+			continue;
+		}
 		if (e.type === "message" && e.message?.role === "user" && probePrompts.has(contentText(e.message.content))) break;
 		if (e.type === "compaction") out.push(e);
 	}
 	return out;
 }
 
-/** The unit's session file (the first .jsonl in its sessions folder). */
+/** The unit's session file: prefers the file recorded in result.json's state.sessionFile (verified as a regular
+ * non-symlink file inside sessions/), falling back to timestamped then sorted regular .jsonl files in sessions/. */
 export function sessionFileOf(unitDir: string): string | undefined {
 	const dir = join(unitDir, "sessions");
 	if (!existsSync(dir)) return undefined;
-	const f = readdirSync(dir).filter((x) => x.endsWith(".jsonl")).sort()[0];
+	const isRegular = (p: string) => {
+		try {
+			return lstatSync(p).isFile();
+		} catch {
+			return false;
+		}
+	};
+	const resultPath = join(unitDir, "result.json");
+	if (existsSync(resultPath)) {
+		try {
+			const recorded = (readJson<{ state?: { sessionFile?: unknown } }>(resultPath)).state?.sessionFile;
+			if (typeof recorded === "string" && recorded.endsWith(".jsonl")) {
+				const candidate = join(dir, basename(recorded));
+				if (isRegular(candidate)) return candidate;
+			}
+		} catch {}
+	}
+	const regular = readdirSync(dir)
+		.filter((x) => x.endsWith(".jsonl") && isRegular(join(dir, x)))
+		.sort();
+	const stamped = regular.find((x) => /^\d{4}-\d{2}-\d{2}T.*\.jsonl$/.test(x));
+	const f = stamped ?? regular[0];
 	return f ? join(dir, f) : undefined;
 }
 

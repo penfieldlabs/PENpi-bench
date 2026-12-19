@@ -27,9 +27,11 @@
  * The categories sum to the unmatched requests, which equal proxy requests minus assistant messages plus the error
  * messages that had no request.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SUMMARY_KINDS } from "./markers.ts";
+import { sessionFileOf } from "./rulesv4.ts";
+import { parseJsonlSafe } from "./util.ts";
 
 export interface UnmatchedBreakdown {
 	proxyRequests: number;
@@ -88,18 +90,24 @@ export function unmatchedBreakdown(unitDir: string): UnmatchedBreakdown | undefi
 	return d && classify(d.rows, d.entries);
 }
 
+/** A unit's billing rows alone, without requiring a session file (used by timeouts.ts). */
+export function readBillingRows(unitDir: string): Row[] | undefined {
+	const billing = join(unitDir, "billing.json");
+	if (!existsSync(billing)) return undefined;
+	try {
+		return (JSON.parse(readFileSync(billing, "utf8")) as { rows?: Row[] }).rows ?? [];
+	} catch {
+		return undefined;
+	}
+}
+
 /** A unit's billing rows and session entries, or undefined when either is missing. */
 export function readUnit(unitDir: string): { rows: Row[]; entries: Entry[] } | undefined {
-	const billing = join(unitDir, "billing.json");
-	const sessions = join(unitDir, "sessions");
-	if (!existsSync(billing) || !existsSync(sessions)) return undefined;
-	const file = readdirSync(sessions).find((f) => f.endsWith(".jsonl"));
+	const rows = readBillingRows(unitDir);
+	if (!rows) return undefined;
+	const file = sessionFileOf(unitDir);
 	if (!file) return undefined;
-	const rows = (JSON.parse(readFileSync(billing, "utf8")) as { rows?: Row[] }).rows ?? [];
-	const entries = readFileSync(join(sessions, file), "utf8")
-		.split("\n")
-		.filter(Boolean)
-		.map((l) => JSON.parse(l) as Entry);
+	const { entries } = parseJsonlSafe<Entry>(readFileSync(file, "utf8"));
 	return { rows, entries };
 }
 
@@ -112,14 +120,18 @@ export function unmatchedRows(rows: Row[], entries: Entry[]): { rows: Row[]; err
 	const ids = new Set(assistants.flatMap((m) => (m.responseId ? [m.responseId] : [])));
 	let left = rows.filter((r) => !(r.generationId && ids.has(r.generationId))).sort((a, b) => a.startedAt - b.startedAt);
 	let errorsWithoutRequest = 0;
-	for (const m of assistants.filter((x) => !x.responseId)) {
+	const isSummaryRow = (r: Row) => (r.markers ?? []).some((k) => SUMMARY_KINDS.includes(k));
+	for (const m of assistants.filter((x) => !x.responseId && (x.stopReason === undefined || x.stopReason === "error" || x.stopReason === "aborted"))) {
 		const t = m.timestamp ?? Number.NaN;
 		let best = -1;
-		let gap = ERROR_MATCH_MS;
+		let bestDist = Number.POSITIVE_INFINITY;
 		left.forEach((r, i) => {
-			const d = Math.abs(r.startedAt - t);
-			if (d < gap && !completed(r)) {
-				gap = d;
+			if (completed(r) || isSummaryRow(r)) return;
+			const end = r.endedAt ?? r.startedAt;
+			if (t < r.startedAt - ERROR_MATCH_MS || t > end + ERROR_MATCH_MS) return;
+			const d = Math.min(Math.abs(r.startedAt - t), Math.abs(end - t));
+			if (d < bestDist) {
+				bestDist = d;
 				best = i;
 			}
 		});

@@ -366,7 +366,8 @@ export function packRuns(a: { runs: string[]; out: string; name: string; map: Ar
 			p.mapCounts.forEach((c, i) => (counts[i] += c));
 			p.redactCounts.forEach((c, i) => (redactions[i] += c));
 			const text = p.text;
-			if (p.redactCounts.some((c) => c > 0) && p.encoding === "utf8" && !stillParses(rel, text)) findings.push({ file: rel, what: "a redaction broke the file's JSON", sample: "(not shown)" });
+			const utf8Text = p.encoding === "utf8" ? text : Buffer.from(text, p.encoding).toString("utf8");
+			if (p.redactCounts.some((c) => c > 0) && !stillParses(rel, utf8Text)) findings.push({ file: rel, what: "a redaction broke the file's JSON", sample: "(not shown)" });
 			findings.push(...scanText(rel, text, a.forbid, undefined, defaults));
 			writeFileSync(dest, Buffer.from(text, p.encoding));
 			files++;
@@ -387,14 +388,24 @@ export function packRuns(a: { runs: string[]; out: string; name: string; map: Ar
 				p.mapCounts.forEach((c, i) => (counts[i] += c));
 				p.redactCounts.forEach((c, i) => (redactions[i] += c));
 				let text = p.text;
-				if (p.redactCounts.some((c) => c > 0) && p.encoding === "utf8" && !stillParses(rel, text)) findings.push({ file: rel, what: "a redaction broke the file's JSON", sample: "(not shown)" });
+				const utf8Text = p.encoding === "utf8" ? text : Buffer.from(text, p.encoding).toString("utf8");
+				if (p.redactCounts.some((c) => c > 0) && !stillParses(rel, utf8Text)) findings.push({ file: rel, what: "a redaction broke the file's JSON", sample: "(not shown)" });
 				// fixes-6: a unit's recorded summary lengths follow its packed session file (keepSummaryCheck).
 				if (taskset && /^units\/[^/]+\/[^/]+\/result\.json$/.test(relative(run, f))) {
 					const session = basename(dirname(f));
 					const ts = taskset.sessions.find((x) => x.id === session);
 					const prompts = new Set((ts?.probes ?? []).map((x) => x.prompt));
 					const values = (ts?.facts ?? []).map((x) => x.value);
-					const k = keepSummaryCheck(dirname(f), rel, text, (sf) => packText(sf, join(prefix, relative(run, sf)), a.map, rules).text, { prompts, values });
+					const k = keepSummaryCheck(
+						dirname(f),
+						rel,
+						text,
+						(sf) => {
+							const sp = packText(sf, join(prefix, relative(run, sf)), a.map, rules);
+							return sp.encoding === "utf8" ? sp.text : Buffer.from(sp.text, sp.encoding).toString("utf8");
+						},
+						{ prompts, values },
+					);
 					text = k.text;
 					recorded.push(...k.changes);
 					findings.push(...k.findings);

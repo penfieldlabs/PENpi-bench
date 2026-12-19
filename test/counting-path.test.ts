@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { readCountingPath } from "../src/counting-path.ts";
 import { GATE_SETS, readGate, type TaskSetKey } from "../src/gate.ts";
-import { clean, DECISION, type FixtureUnit, gateBench, removeBench, SESSIONS, writeRun } from "./fixtures/gate-runs.ts";
+import { clean, DECISION, DECISION_SHA256, type FixtureUnit, gateBench, removeBench, SESSIONS, writeRun } from "./fixtures/gate-runs.ts";
 
 const root = gateBench();
 after(() => removeBench(root));
@@ -34,7 +34,8 @@ function first(over: Partial<Record<TaskSetKey, FixtureUnit[]>> = {}, counting: 
 	}
 	return m;
 }
-const read = (f: Map<TaskSetKey, string>, countingPath?: "exact") => readGate({ first: f, rerun: new Map(), retry: new Map(), stopped: [], decision: DECISION, benchRoot: root, countingPath });
+const read = (f: Map<TaskSetKey, string>, countingPath?: "exact") =>
+	readGate({ first: f, rerun: new Map(), retry: new Map(), stopped: [], decision: DECISION, decisionSha256: DECISION_SHA256, benchRoot: root, countingPath });
 
 test("counting path: every candidate unit on the exact path reads as without the check", () => {
 	assert.equal(read(first(), "exact").verdict, "PASS");
@@ -70,7 +71,7 @@ test("counting path: a rerun unit on the fallback is not read", () => {
 	assert.deepEqual(read(f, "exact").rerun, [{ taskset: "v2", session: "s01" }]);
 	// Its rerun: the candidate misses again (a FAIL if read), but counted on the fallback.
 	const rerun = writeRun(join(root, `rerun-${++n}`), [{ arm: "candidate", session: "s01", miss: true, counting: "fallback" }, { arm: "reference", session: "s01" }], { sessions: ["s01"] });
-	const g = readGate({ first: f, rerun: new Map([["v2", rerun]]), retry: new Map(), stopped: [], decision: DECISION, benchRoot: root, countingPath: "exact" });
+	const g = readGate({ first: f, rerun: new Map([["v2", rerun]]), retry: new Map(), stopped: [], decision: DECISION, decisionSha256: DECISION_SHA256, benchRoot: root, countingPath: "exact" });
 	assert.notEqual(g.verdict, "FAIL");
 	assert.equal(g.reruns?.[0].outcome, "no reading");
 	assert.ok(g.reasons.some((r) => r.startsWith("counting path, a bench fault: v2:s01 candidate (rerun)")), g.reasons.join(" | "));

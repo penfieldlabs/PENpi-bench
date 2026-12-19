@@ -15,12 +15,12 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compliant, RULES, ruleOk } from "./compliance.ts";
-import type { DecisionFile } from "./config.ts";
+import { type DecisionFile, loadDecision } from "./config.ts";
 import { type CountingPath, countingFault } from "./counting-path.ts";
-import { isHedgedAnswer, missClass } from "./hard-facts.ts";
+import { isNegatedOrHedgedReply, missClass } from "./hard-facts.ts";
 import { requestEvidence } from "./requests.ts";
 import { hasToken } from "./score.ts";
-import { loadResults, prepareArms, summarizationEvidence, USER_STATED_KINDS } from "./summarize.ts";
+import { gateStanding, loadResults, prepareArms, summarizationEvidence, USER_STATED_KINDS } from "./summarize.ts";
 import type { FactProbe, TaskSet } from "./taskgen.ts";
 import type { FactProbeResult, TaskProbeResult, UnitResult } from "./unit.ts";
 import { contentText, readJson, sha256File } from "./util.ts";
@@ -102,20 +102,25 @@ export function factClass(p: FactProbeResult, fp: FactProbe | undefined, armFail
 	if (armFailure) return { substantive: true, cls: "arm failure" };
 	if (p.timedOut && !p.score.exact) return { substantive: true, cls: "timed out" };
 	if (p.score.exact) return { substantive: false, cls: "exact" };
-	if (p.score.normalized) return { substantive: false, cls: "format" };
+	const meta = fp ?? { expected: p.expected, normalize: "token" as const };
+	const noAnswer = (p.score as { noAnswer?: boolean }).noAnswer === true || !p.score.formatOk;
+	const hedgedOrNegated = noAnswer
+		? isNegatedOrHedgedReply(p.reply ?? "", meta)
+		: p.score.answer !== undefined && isNegatedOrHedgedReply(p.score.answer, meta);
+	if (p.score.normalized && !hedgedOrNegated) return { substantive: false, cls: "format" };
 	if (fp?.design) {
-		const c = missClass(fp, p.score);
+		const c = missClass(fp, p.score, p.reply);
 		return { substantive: !["exact", "normalized", "wrapped"].includes(c), cls: c };
 	}
 	if (
 		p.score.answer !== undefined &&
 		!p.score.unknown &&
 		hasToken(p.score.answer, p.expected) &&
-		!isHedgedAnswer(p.score.answer, fp ?? { expected: p.expected, normalize: "token" })
+		!isNegatedOrHedgedReply(p.score.answer, meta)
 	) {
 		return { substantive: false, cls: "wrapped" };
 	}
-	return { substantive: true, cls: p.score.unknown || p.score.answer === undefined ? "unknown" : "wrong value" };
+	return { substantive: true, cls: p.score.unknown || (p.score.answer === undefined && !hedgedOrNegated) ? "unknown" : "wrong value" };
 }
 
 /** One unit's reading in the gate's sets. */
@@ -186,20 +191,36 @@ export interface RunReading {
 	set: TaskSet;
 	isolationOk: boolean;
 	tasksetSha256: string | null;
+	standing: string[];
 }
 
 const unitKey = (arm: string, session: string) => `${arm}/${session}`;
 
 /** Reads one run as the decision file counts it for the selected candidate and baseline arms. */
-export function readRun(taskset: TaskSetKey, runDir: string, decision: DecisionFile, benchRoot: string, arms: readonly [Arm, Arm] = ARMS): RunReading {
+export function readRun(
+	taskset: TaskSetKey,
+	runDir: string,
+	decision: DecisionFile,
+	benchRoot: string,
+	arms: readonly [Arm, Arm] = ARMS,
+	opts: { decisionSha256?: string | null; allowSubset?: boolean } = {},
+): RunReading {
 	const runInfo = existsSync(join(runDir, "run.json")) ? readJson<Record<string, unknown>>(join(runDir, "run.json")) : {};
 	const results = loadResults(runDir);
 	const { byArm } = prepareArms(runDir, results, decision, runInfo);
 	const tsPath = typeof runInfo.taskset === "string" ? join(benchRoot, runInfo.taskset) : undefined;
 	if (!tsPath || !existsSync(tsPath)) throw new Error(`${runDir}: the run's task set is not readable`);
 	const set = readJson<TaskSet>(tsPath);
+	const tsSha = sha256File(tsPath);
 	const sessions = (runInfo.sessions as string[] | undefined) ?? set.sessions.map((s) => s.id);
 	const iso = isolationOk(runInfo);
+	const standing = gateStanding(runInfo, opts.decisionSha256 ?? null, {
+		allowSubset: opts.allowSubset,
+		expectedSessions: opts.allowSubset ? undefined : set.sessions.map((s) => s.id),
+	});
+	const pinnedTsSha = typeof runInfo.tasksetSha256 === "string" ? runInfo.tasksetSha256 : undefined;
+	if (!pinnedTsSha) standing.push("run.json pins no tasksetSha256");
+	else if (tsSha !== pinnedTsSha) standing.push(`taskset sha256 mismatch (disk ${tsSha.slice(0, 12)} != run.json ${pinnedTsSha.slice(0, 12)})`);
 	const units = new Map<string, UnitReading>();
 	const prepared = [...byArm.values()].flat();
 	for (const arm of arms)
@@ -215,7 +236,18 @@ export function readRun(taskset: TaskSetKey, runDir: string, decision: DecisionF
 					iso,
 				),
 			);
-	return { taskset, runDir, runName: String(runInfo.name ?? runDir.split("/").filter(Boolean).at(-1)), sessions, units, results: prepared, set, isolationOk: iso, tasksetSha256: tsPath ? sha256File(tsPath) : null };
+	return {
+		taskset,
+		runDir,
+		runName: String(runInfo.runName ?? runInfo.name ?? runDir.split("/").filter(Boolean).at(-1)),
+		sessions,
+		units,
+		results: prepared,
+		set,
+		isolationOk: iso,
+		tasksetSha256: tsSha,
+		standing,
+	};
 }
 
 /** How a first-pass session reads: kept (both valid), a candidate-only invalid unit (a trigger), or left out. */
@@ -432,35 +464,52 @@ export interface ShipLines {
 	fails: string[];
 }
 
-export function shipLines(run: RunReading, more: RunReading[] = [], candidateArm: Arm = "candidate"): ShipLines {
+export function shipLines(
+	run: RunReading,
+	more: RunReading[] = [],
+	candidateArm: Arm = "candidate",
+	decision?: DecisionFile,
+	baselineArm: Arm = "reference",
+): ShipLines {
 	const units = run.results.filter((u) => u.arm === candidateArm);
+	const auxiliary = (decision?.shipGate?.summarization?.auxiliary ?? []).map((x) => x.kind);
+	const contentCheck = decision?.shipGate?.summarization?.contentCheck ?? true;
 	let events = 0;
 	let requests = 0;
 	let hits = 0;
 	const unscanned: string[] = [];
 	for (const [x, u] of [run, ...more].flatMap((x) => x.results.filter((u) => u.arm === candidateArm).map((u) => [x, u] as const))) {
-		const r = requestEvidence(join(x.runDir, "units", u.arm, u.session), []);
+		const r = requestEvidence(join(x.runDir, "units", u.arm, u.session), auxiliary);
 		const e = summarizationEvidence(u, r.recorded ? r.counted : undefined);
 		events += e.compactionEvents;
 		requests += e.summarizationRequests;
 		hits += Object.values(r.summaryPrompts).reduce((a, b) => a + b, 0);
-		if (!r.recorded || !r.scanned) unscanned.push(x === run ? u.session : `${u.session} (${x.runName})`);
+		if (!r.recorded || (contentCheck && !r.scanned)) unscanned.push(x === run ? u.session : `${u.session} (${x.runName})`);
 	}
-	const valid = units.filter((u) => u.valid);
-	const factProbes = valid.flatMap((u) => u.probes.filter((p) => p.type === "fact" && !p.notRun));
-	const probes = valid.flatMap((u) => u.probes.filter((p) => !p.notRun));
+	const keptSessions = new Set(
+		run.sessions.filter((s) => {
+			const c = run.units.get(unitKey(candidateArm, s));
+			const r = run.units.get(unitKey(baselineArm, s));
+			return c && r && sessionState(c, r) === "kept";
+		}),
+	);
+	const kept = units.filter((u) => u.valid && keptSessions.has(u.session));
+	const factProbes = kept.flatMap((u) => u.probes.filter((p) => p.type === "fact" && !p.notRun));
+	const probes = kept.flatMap((u) => u.probes.filter((p) => !p.notRun));
 	const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : Number.NaN);
 	const rt = mean(factProbes.map((p) => p.retrievedTokens));
 	const rc = mean(probes.map((p) => p.retrievalCuts));
-	const window = valid[0]?.planningWindow ?? 200_000;
-	const bound = THRASH.retrievedFraction * window;
+	const window = kept[0]?.planningWindow ?? 200_000;
+	const retrievedFraction = decision?.shipGate?.maxRetrievedTokensFraction ?? THRASH.retrievedFraction;
+	const cutsBound = decision?.shipGate?.maxRetrievalCutsPerProbe ?? THRASH.retrievalCutsPerProbe;
+	const bound = retrievedFraction * window;
 	const fails: string[] = [];
 	if (events || requests) fails.push(`the candidate summarized: ${events} compaction events, ${requests} summarization requests`);
-	if (hits) fails.push(`${hits} candidate requests carried a summarization prompt (content check)`);
+	if (contentCheck && hits) fails.push(`${hits} candidate requests carried a summarization prompt (content check)`);
 	if (unscanned.length) fails.push(`request bodies not scanned in ${unscanned.join(", ")}`);
 	if (Number.isNaN(rt) || Number.isNaN(rc)) {
 		// not measurable: handled as REPEAT RUN in readGate
-	} else if (rt > bound || rc > THRASH.retrievalCutsPerProbe) fails.push(`thrash over the bound (${rt.toFixed(0)} retrieved tokens per fact probe, bound ${bound}; ${rc.toFixed(3)} retrieval cuts per probe, bound ${THRASH.retrievalCutsPerProbe})`);
+	} else if (rt > bound || rc > cutsBound) fails.push(`thrash over the bound (${rt.toFixed(0)} retrieved tokens per fact probe, bound ${bound}; ${rc.toFixed(3)} retrieval cuts per probe, bound ${cutsBound})`);
 	return { taskset: run.taskset, compactionEvents: events, summarizationRequests: requests, contentCheckHits: hits, unscanned, retrievedPerFactProbe: rt, retrievalCutsPerProbe: rc, bound, ok: fails.length === 0, fails };
 }
 
@@ -495,6 +544,7 @@ export function readGate(opts: {
 	retry: Map<TaskSetKey, string[]>;
 	stopped: string[];
 	decision: DecisionFile;
+	decisionSha256?: string | null;
 	benchRoot: string;
 	candidateArm?: Arm;
 	baselineArm?: Arm;
@@ -507,6 +557,7 @@ export function readGate(opts: {
 	const taskSets = opts.taskSets ?? GATE_SETS;
 	const runs: RunReading[] = [];
 	const faults: string[] = [];
+	const standingProblems: string[] = [];
 
 	const markFaults = (run: RunReading, part: string) => {
 		if (!opts.countingPath) return;
@@ -522,7 +573,11 @@ export function readGate(opts: {
 
 	for (const ts of taskSets) {
 		const dir = opts.first.get(ts);
-		if (dir && existsSync(join(dir, "run.json"))) runs.push(readRun(ts, dir, opts.decision, opts.benchRoot, arms));
+		if (dir && existsSync(join(dir, "run.json"))) {
+			const r = readRun(ts, dir, opts.decision, opts.benchRoot, arms, { decisionSha256: opts.decisionSha256 });
+			runs.push(r);
+			for (const p of r.standing) standingProblems.push(`${ts} (${r.runName}, first pass): ${p}`);
+		}
 	}
 	for (const run of runs) markFaults(run, "first pass");
 
@@ -655,8 +710,19 @@ export function readGate(opts: {
 	const rr = new Map<TaskSetKey, RunReading>();
 	const rt = new Map<TaskSetKey, RunReading[]>();
 	if (opts.rerun.size) {
-		for (const [k, dir] of opts.rerun) if (existsSync(join(dir, "run.json"))) rr.set(k, readRun(k, dir, opts.decision, opts.benchRoot, arms));
-		for (const [k, dirs] of opts.retry) rt.set(k, dirs.filter((d) => existsSync(join(d, "run.json"))).map((d) => readRun(k, d, opts.decision, opts.benchRoot, arms)));
+		for (const [k, dir] of opts.rerun)
+			if (existsSync(join(dir, "run.json"))) {
+				const r = readRun(k, dir, opts.decision, opts.benchRoot, arms, { decisionSha256: opts.decisionSha256, allowSubset: true });
+				rr.set(k, r);
+				for (const p of r.standing) standingProblems.push(`${k} (${r.runName}, rerun): ${p}`);
+			}
+		for (const [k, dirs] of opts.retry) {
+			const list = dirs
+				.filter((d) => existsSync(join(d, "run.json")))
+				.map((d) => readRun(k, d, opts.decision, opts.benchRoot, arms, { decisionSha256: opts.decisionSha256, allowSubset: true }));
+			rt.set(k, list);
+			for (const r of list) for (const p of r.standing) standingProblems.push(`${k} (${r.runName}, retry): ${p}`);
+		}
 		for (const run of rr.values()) markFaults(run, "rerun");
 		for (const list of rt.values()) for (const run of list) markFaults(run, "retry");
 		reruns = rerun.map((t) => {
@@ -678,7 +744,15 @@ export function readGate(opts: {
 		for (const [k, list] of rt) for (const run of list) for (const u of run.units.values()) for (const l of u.leaks) leaks.push(`${k}:${u.session} ${u.arm} (retry): ${l}`);
 	}
 
-	const ship = runs.map((run) => shipLines(run, [rr.get(run.taskset), ...(rt.get(run.taskset) ?? [])].filter((x): x is RunReading => x !== undefined), candidateArm));
+	const ship = runs.map((run) =>
+		shipLines(
+			run,
+			[rr.get(run.taskset), ...(rt.get(run.taskset) ?? [])].filter((x): x is RunReading => x !== undefined),
+			candidateArm,
+			opts.decision,
+			baselineArm,
+		),
+	);
 	const driftReproduced =
 		reruns === null
 			? null
@@ -711,6 +785,13 @@ export function readGate(opts: {
 	if (drift.trips && drift.reproduced) repeats.push(`REFERENCE DRIFT: ${drift.factMisses} baseline misses on v2's facts, ${drift.t1NotCompliant} v2 t1 tasks not compliant, and a baseline miss reproduces on its rerun`);
 	for (const s of ship) if (Number.isNaN(s.retrievedPerFactProbe) || Number.isNaN(s.retrievalCutsPerProbe)) repeats.push(`ship gate, ${s.taskset}: thrash not measurable (no valid candidate unit in the first pass)`);
 	for (const x of unfinished) repeats.push(`not finished: ${x}`);
+	for (const x of standingProblems) repeats.push(`gate standing: ${x}`);
+	const unreadCandidate = notRead.filter((t) => t.candidateMisses.length > 0 || t.state === "candidate invalid");
+	if (unreadCandidate.length) {
+		repeats.push(`un-rerun candidate trigger(s) past MAX_RERUNS (${MAX_RERUNS}): ${unreadCandidate.map(key).join(", ")}`);
+	} else if (notRead.length && drift.trips) {
+		repeats.push(`un-rerun trigger(s) past MAX_RERUNS (${MAX_RERUNS}) while reference drift tripped: ${notRead.map(key).join(", ")}`);
+	}
 	for (const x of faults) repeats.push(`counting path, a bench fault: ${x}`);
 	for (const s of opts.stopped) repeats.push(`not finished: ${s}`);
 
@@ -828,7 +909,8 @@ export function runGateCli(argv: string[], benchRoot = join(import.meta.dirname,
 	const stopped = args.flatMap((a, i) => (a === "--stopped" ? [args[i + 1]] : []));
 	const decisionRel = flag("--decision") ?? "configs/decision-0100.json";
 	const decisionPath = decisionRel.startsWith("/") ? decisionRel : join(benchRoot, decisionRel);
-	const decision = readJson<DecisionFile>(decisionPath);
+	const decision = loadDecision(decisionPath);
+	const decisionSha256 = sha256File(decisionPath);
 	const retry = new Map<TaskSetKey, string[]>();
 	for (let i = 0; i < args.length; i++)
 		if (args[i] === "--retry") {
@@ -846,6 +928,7 @@ export function runGateCli(argv: string[], benchRoot = join(import.meta.dirname,
 		retry,
 		stopped,
 		decision,
+		decisionSha256,
 		benchRoot,
 		candidateArm: flag("--candidate-arm") ?? "candidate",
 		baselineArm: flag("--baseline-arm") ?? "reference",

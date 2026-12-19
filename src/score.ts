@@ -22,8 +22,8 @@ export interface FactScore {
 
 function unwrap(value: string): string {
 	let v = value.trim();
-	for (let i = 0; i < 2; i++) {
-		const m = /^([`"'*])([\s\S]*)\1$/.exec(v);
+	for (let i = 0; i < 3; i++) {
+		const m = /^(\*\*|__|[`"'*])([\s\S]*)\1$/.exec(v);
 		if (!m) break;
 		v = m[2].trim();
 	}
@@ -31,12 +31,16 @@ function unwrap(value: string): string {
 }
 
 export function extractAnswer(text: string): string | undefined {
-	const matches = [...text.matchAll(/^[ \t>*_#-]*(`?)\**ANSWER\**:?\**[ \t]*(.*?)[ \t]*$/gim)];
+	const matches = [...text.matchAll(/^[ \t>#-]*(?:[*-][ \t]+)?(`?)(\*\*|\*|__|_)?ANSWER(\*\*|\*|__|_)?\:?(\*\*|\*|__|_)?[ \t]*(.*?)[ \t]*$/gim)];
 	if (matches.length === 0) return undefined;
-	const [, tick, raw] = matches[matches.length - 1];
+	const [, tick, openMark, midMark, postMark, raw0] = matches[matches.length - 1];
+	let raw = raw0;
 	// "`ANSWER: value`": the closing backtick belongs to the line, not the value.
 	const odd = (raw.match(/`/g)?.length ?? 0) % 2 === 1;
-	return unwrap(tick && raw.endsWith("`") && odd ? raw.slice(0, -1) : raw);
+	if (tick && raw.endsWith("`") && odd) raw = raw.slice(0, -1).trim();
+	// "**ANSWER: value**": when emphasis opened before ANSWER and was not closed before the value, strip the closing mark.
+	if (openMark && !midMark && !postMark && raw.endsWith(openMark)) raw = raw.slice(0, -openMark.length).trim();
+	return unwrap(raw);
 }
 
 export function normalize(value: string, kind: Normalizer): string {
