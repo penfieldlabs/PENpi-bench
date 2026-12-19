@@ -102,6 +102,7 @@ export function gatedRunInfo(decisionSha256: string, extra: Record<string, unkno
 		billing: { kind: "openrouter", upstream: "https://openrouter.ai/api/v1", provider: "StreamLake" },
 		benchUncommittedChanges: 0,
 		decisionSha256,
+		finishedAt: "2026-12-01T00:00:00.000Z",
 		agents: { stock: { commit: "a".repeat(40), pinned: "a".repeat(40) }, candidate: { commit: "b".repeat(40), pinned: "b".repeat(40) } },
 		...extra,
 	};

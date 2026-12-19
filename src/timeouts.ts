@@ -18,7 +18,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readUnit, type Row } from "./requests.ts";
+import { readBillingRows, type Row } from "./requests.ts";
 import { errorStatus, isClientError } from "./rulesv4.ts";
 import type { UnitResult } from "./unit.ts";
 
@@ -149,7 +149,7 @@ export function timeoutsByCause(
 }
 
 /** The billing rows of a stored unit. */
-export const storedRows = (runDir: string) => (u: UnitResult) => readUnit(join(runDir, "units", u.arm, u.session))?.rows;
+export const storedRows = (runDir: string) => (u: UnitResult) => readBillingRows(join(runDir, "units", u.arm, u.session));
 
 /** The tool runs of a stored unit's steps. */
 export const storedTools = (runDir: string) => (u: UnitResult) => toolSpans(join(runDir, "units", u.arm, u.session));

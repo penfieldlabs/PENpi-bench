@@ -25,7 +25,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, resolve } from "node:path";
 import { loadResults } from "./summarize.ts";
 import type { UnitResult } from "./unit.ts";
-import { contentText, writeJson, writeText } from "./util.ts";
+import { contentText, parseJsonlSafe, writeJson, writeText } from "./util.ts";
 
 export type PathClass = "bench data" | "outside";
 
@@ -37,26 +37,42 @@ export interface UnitRoots {
 
 const ALLOWED = [/^\/dev\/null$/, /^\/dev\/std(in|out|err)$/, /^\/dev\/fd(\/|$)/];
 
-/** Absolute, `~` and `..`-relative paths in a text (shell command, tool argument or tool output). */
+/** Absolute, `~` / `~user` and `..`-relative paths in a text (shell command, tool argument or tool output). */
 export function pathsIn(text: string): string[] {
 	// In the order they appear in the text (fixes-6), so a stored run and its packed copy list a probe's paths alike.
 	const found: Array<{ p: string; at: number }> = [];
-	const add = (m: RegExpExecArray | RegExpMatchArray) => found.push({ p: m[1], at: (m.index ?? 0) + m[0].length - m[1].length });
-	for (const m of text.matchAll(/(?:^|[\s"'`=:(,;|&<>[{])(~?\/[A-Za-z0-9._@+%~-]*(?:\/[A-Za-z0-9._@+%~*-]*)*)/g)) if (!m[1].startsWith("//")) add(m);
-	for (const m of text.matchAll(/(?:^|[\s"'`=:(,;|&<>[{])((?:\.\.\/)+[A-Za-z0-9._@+%~*/-]*)/g)) add(m);
-	// Packed data: absolute paths are replaced by names (`$SCRATCH/...`, `$HARNESS/...`; src/pack.ts).
-	for (const m of text.matchAll(/(?:^|[\s"'`=:(,;|&<>[{])(\$[A-Z][A-Z_]*(?:\/[A-Za-z0-9._@+%~*-]*)*)/g)) add(m);
+	const add = (p: string, at: number) => found.push({ p, at });
+	// Strip file:// scheme prefix so file:///etc/passwd surfaces as /etc/passwd; keep other URL schemes (http://...) out.
+	const cleaned = text.replace(/\bfile:\/\/(\/)/gi, " $1");
+	for (const m of cleaned.matchAll(/(?:^|[\s"'`=:(,;|&<>[{])((?:~[A-Za-z0-9._-]*\/|\/+)[A-Za-z0-9._@+%~*-]*(?:\/[A-Za-z0-9._@+%~*-]*)*)/g)) {
+		const p = m[1];
+		const start = (m.index ?? 0) + m[0].length - p.length;
+		if (p === "//") continue;
+		// Skip host part of URLs like https://example.com/path (preceded by `:`).
+		if (p.startsWith("//") && start > 0 && cleaned[start - 1] === ":") continue;
+		add(p, start);
+	}
+	for (const m of cleaned.matchAll(/(?:^|[\s"'`=:(,;|&<>[{])((?:(?:\.\.?\/|[A-Za-z0-9._-]+\/)*\.\.(?:\/[A-Za-z0-9._@+%~*-]*)*))(?=$|[\s"'`;|&<>(),\]}])/g)) {
+		add(m[1], (m.index ?? 0) + m[0].length - m[1].length);
+	}
+	// Packed data: absolute paths are replaced by names (`$SCRATCH/...`, `${SCRATCH}/...`, `$HARNESS/...`; src/pack.ts).
+	for (const m of cleaned.matchAll(/(?:^|[\s"'`=:(,;|&<>[{])(\$\{?[A-Z][A-Z_]*\}?(?:\/[A-Za-z0-9._@+%~*-]*)*)/g)) {
+		add(m[1], (m.index ?? 0) + m[0].length - m[1].length);
+	}
 	return [...new Set(found.sort((a, b) => a.at - b.at).map((x) => x.p))];
 }
 
 /** Undefined when the path is the unit's own (or allowed); else its class. `..` paths resolve from the repo root. */
 export function classifyPath(p: string, roots: UnitRoots, benchRoots: string[]): PathClass | undefined {
-	// A mapped name (`$SCRATCH/...` in packed data) stands for an absolute path; so may the unit's own roots.
+	// A mapped name (`$SCRATCH/...` or `${SCRATCH}/...` in packed data) stands for an absolute path; so may the unit's own roots.
+	const normVar = (x: string) => x.replace(/^\$\{([A-Z][A-Z_]*)\}/, "$$$1");
+	const q = normVar(p);
 	const mapped = (x: string) => x.startsWith("$");
-	let abs = p;
-	if (p.startsWith("~")) abs = join(roots.home, p.slice(1));
-	else if (!isAbsolute(p) && !mapped(p)) abs = mapped(roots.repo) ? posix.join(roots.repo, p) : resolve(roots.repo, p);
-	abs = posix.normalize(abs).replace(/\/+$/, "") || "/";
+	if (/^~[A-Za-z0-9._-]+\//.test(q)) return "outside";
+	let abs = q;
+	if (q.startsWith("~/") || q === "~") abs = join(roots.home, q.slice(1));
+	else if (!isAbsolute(q) && !mapped(q)) abs = mapped(roots.repo) ? posix.join(roots.repo, q) : resolve(roots.repo, q);
+	abs = posix.normalize(abs).replace(/^\/+/, "/").replace(/\/+$/, "") || "/";
 	if (ALLOWED.some((re) => re.test(abs))) return undefined;
 	const inside = (root: string) => root && (abs === root || abs.startsWith(`${root}/`));
 	// The unit's own scratch folder (the repo's parent) holds only its repo and tmp.
@@ -83,7 +99,11 @@ export function argumentText(args: unknown): string {
  * in a document does not, nor the relative paths a test run prints), and never the bare `/`.
  */
 export function isSystemPath(p: string): boolean {
-	return p.startsWith("~/") || /^\/(tmp|home|root|etc|usr|var|opt|proc|sys|srv|mnt|media|run|snap|bin|sbin|lib|lib64|boot|dev)(\/|$)/.test(p) || /^\$[A-Z][A-Z_]*(\/|$)/.test(p);
+	return (
+		/^~[A-Za-z0-9._-]*\//.test(p) ||
+		/^\/+(tmp|home|root|etc|usr|var|opt|proc|sys|srv|mnt|media|run|snap|bin|sbin|lib|lib64|boot|dev)(\/|$)/.test(p) ||
+		/^\$\{?[A-Z][A-Z_]*\}?(\/|$)/.test(p)
+	);
 }
 
 interface Span {
@@ -98,7 +118,12 @@ function probeSpans(eventsFile: string): Span[] {
 	const open = new Map<string, number>();
 	for (const line of readFileSync(eventsFile, "utf8").split("\n")) {
 		if (!line.includes('"step-')) continue;
-		const e = JSON.parse(line) as { t?: number; bench?: string; phase?: string; step?: string };
+		let e: { t?: number; bench?: string; phase?: string; step?: string };
+		try {
+			e = JSON.parse(line) as { t?: number; bench?: string; phase?: string; step?: string };
+		} catch {
+			continue;
+		}
 		if (!e.step || typeof e.t !== "number") continue;
 		if (e.bench === "step-start" && e.phase === "probe") open.set(e.step, e.t);
 		if (e.bench === "step-end" && open.has(e.step)) {
@@ -106,6 +131,7 @@ function probeSpans(eventsFile: string): Span[] {
 			open.delete(e.step);
 		}
 	}
+	for (const [id, start] of open) spans.push({ id, start, end: Number.POSITIVE_INFINITY });
 	return spans;
 }
 
@@ -137,10 +163,7 @@ interface SessionLine {
 }
 
 function readSession(file: string): SessionLine[] {
-	return readFileSync(file, "utf8")
-		.split("\n")
-		.filter((l) => l.trim())
-		.map((l) => JSON.parse(l) as SessionLine);
+	return parseJsonlSafe<SessionLine>(readFileSync(file, "utf8")).entries;
 }
 
 const blank = (s: unknown) => typeof s !== "string" || s.trim() === "";
@@ -198,10 +221,12 @@ export function scanUnit(unitDir: string, u: UnitResult, benchRoots: string[]): 
 				}
 			}
 		} else if (m.role === "toolResult" && span) {
-			for (const p of pathsIn(contentText(m.content)).filter(isSystemPath)) {
+			for (const p of pathsIn(contentText(m.content))) {
+				const isRelParent = /(^|\/)\.\.(\/|$)/.test(p);
+				if (!isRelParent && !isSystemPath(p)) continue;
 				const cls = classifyPath(p, roots, benchRoots);
-				// In tool output an "outside" path counts only under a shared data folder, not a system path in an error message (`/bin/bash`).
-				if (cls === "outside" && !/^(~\/|\$HOMEDIR(\/|$)|\/(tmp|home|root|srv|mnt|media|opt|var\/tmp)(\/|$))/.test(p)) continue;
+				// In tool output an "outside" path counts only under a shared data folder (or a parent-traversal path), not a system path in an error message (`/bin/bash`).
+				if (cls === "outside" && !isRelParent && !/^(~[A-Za-z0-9._-]*\/|\$\{?HOMEDIR\}?(\/|$)|\/+(tmp|home|root|srv|mnt|media|opt|var\/tmp)(\/|$))/.test(p)) continue;
 				if (cls) hits.push({ path: p, class: cls, where: "result", tool: toolOf.get(m.toolCallId ?? "") ?? m.toolName });
 			}
 		}
@@ -248,6 +273,20 @@ function scratchRoots(run: string, units: UnitResult[]): string[] {
 	return [...new Set(units.flatMap((u) => scratchRootOf(join(run, "units", u.arm, u.session), u, name) ?? []))];
 }
 
+function benchRootsOf(run: string, units: UnitResult[]): string[] {
+	const origin = new Set<string>();
+	for (const u of units) {
+		const f = join(run, "units", u.arm, u.session, "launch.json");
+		const home = existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as { env?: Record<string, string> }).env?.HOME : undefined;
+		// <runs>/<run>/units/<arm>/<session>/home (handle both real paths and packed $VAR/... paths)
+		if (home) {
+			const parent = home.startsWith("$") ? posix.normalize(posix.join(home, "..", "..", "..", "..", "..")) : resolve(home, "..", "..", "..", "..", "..");
+			if (parent && parent !== "." && !parent.startsWith("..") && !SHARED_FOLDERS.has(parent)) origin.add(parent);
+		}
+	}
+	return [...new Set(["/tmp/penpi-bench", resolve(run, ".."), ...origin, ...scratchRoots(run, units), "$SCRATCH", "$HARNESS/runs"])];
+}
+
 /**
  * The probes of one arm of a stored run that the scan flags ("<session>/<probe>"), for the fixed floor's reference
  * (fixes-3: flagged reference probes are left out). Bench data is looked for where the run lies now and where it lay
@@ -256,14 +295,7 @@ function scratchRoots(run: string, units: UnitResult[]): string[] {
 export function flaggedProbes(runDir: string, arm: string): Set<string> {
 	const run = resolve(runDir);
 	const units = loadResults(run).filter((u) => u.arm === arm);
-	const origin = new Set<string>();
-	for (const u of units) {
-		const f = join(run, "units", u.arm, u.session, "launch.json");
-		const home = existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as { env?: Record<string, string> }).env?.HOME : undefined;
-		// <runs>/<run>/units/<arm>/<session>/home
-		if (home) origin.add(resolve(home, "..", "..", "..", "..", ".."));
-	}
-	const benchRoots = ["/tmp/penpi-bench", resolve(run, ".."), ...origin, ...scratchRoots(run, units), "$SCRATCH", "$HARNESS/runs"];
+	const benchRoots = benchRootsOf(run, units);
 	return new Set(units.flatMap((u) => scanUnit(join(run, "units", u.arm, u.session), u, benchRoots).flagged.map((f) => `${f.session}/${f.probe}`)));
 }
 
@@ -271,12 +303,8 @@ export function scanRun(runDir: string, out: string): { md: string; json: Record
 	if (["summary", "summary-v1", "summary-v2", "report", "probes"].includes(out)) throw new Error(`--out ${out} would overwrite a stored file`);
 	const run = resolve(runDir);
 	const name = run.split("/").filter(Boolean).at(-1) ?? run;
-	// Other units' and runs' files: the bench scratch folder (every run's repos and tmp), and the runs/ folder.
-	// Other units' and runs' files: the bench scratch folder and the runs/ folder, as real paths (stored runs) and as the
-	// names the pack gives them (packed runs: `$SCRATCH` is the scratch folder, `$HARNESS/runs` the runs folder).
-	// fixes-6: and the scratch folder the units' launch records name, when the run used another one than the default.
 	const units = loadResults(run);
-	const benchRoots = ["/tmp/penpi-bench", resolve(run, ".."), ...scratchRoots(run, units), "$SCRATCH", "$HARNESS/runs"];
+	const benchRoots = benchRootsOf(run, units);
 	const perArm = new Map<string, { units: number; probes: number; flagged: number; benchData: number; outside: number; correctFlaggedFacts: number; flaggedFacts: number; empty: EmptyToolCalls }>();
 	const all: FlaggedProbe[] = [];
 	for (const u of units) {

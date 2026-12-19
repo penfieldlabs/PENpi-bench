@@ -33,6 +33,7 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { GUARD_REASON } from "./isolation.ts";
 import { hasToken } from "./score.ts";
+import { parseJsonlSafe, safeReadTextSync } from "./util.ts";
 
 export interface AuditPaths {
 	sessionsDir: string;
@@ -88,7 +89,7 @@ const NO_FILE = /No such file|cannot open|ENOENT|not found|cannot access/i;
 interface Line {
 	type?: string;
 	id?: string;
-	message?: { role?: string; content?: unknown; toolCallId?: string; toolName?: string };
+	message?: { role?: string; content?: unknown; toolCallId?: string; toolName?: string; isError?: boolean };
 }
 
 const textOf = (content: unknown): string =>
@@ -130,6 +131,8 @@ const envLines = (env: Record<string, string> | undefined): Set<string> | undefi
 	env ? new Set(Object.entries(env).flatMap(([k, v]) => [`${k}=${v}`.trim(), v.trim()])) : undefined;
 
 const PI_TOOL_FOOTER = /^Command exited with code \d+$/;
+const BOILERPLATE_ERR =
+	/^(?:(?:\/bin\/)?(?:bash|sh|dash|zsh|cat|ls|find|grep|rg|head|tail|sed|awk|stat|file|wc|env|printenv|xargs|tr):\s*(?:line \d+:\s*)?(?:cannot (?:access|open)\s+)?(?:'[^'\s]{0,120}'|"[^"\s]{0,120}"|[^\s:]{0,120}):\s*(?:Permission denied|No such file or directory|Operation not permitted|Is a directory|Not a directory|command not found)|(?:Permission denied|No such file or directory|Operation not permitted|Is a directory|Not a directory))$/i;
 
 /** The first line of `result` that came back from the session's earlier history, is not in the command itself, is in
  * no file the tools may read, and, for a read of the environment, is not in the unit's own environment. */
@@ -137,21 +140,33 @@ function historyLine(result: string, command: string, history: string, readable?
 	const ownEnv = env && ENV_READ.test(command) ? env : undefined;
 	for (const raw of result.split("\n")) {
 		const line = raw.trim();
-		if (PI_TOOL_FOOTER.test(line)) continue;
+		if (PI_TOOL_FOOTER.test(line) || BOILERPLATE_ERR.test(line)) continue;
 		if (line.length >= 16 && !command.includes(line) && history.includes(line) && !inReadable(line, readable) && !ownEnv?.has(line)) return line;
 	}
 	return undefined;
 }
 
 const SYSTEM_DIRS = ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc", "/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr", "/proc/self/fd"];
+const ROOT_DIRS = new Set(["bin", "boot", "dev", "etc", "home", "lib", "lib64", "media", "mnt", "opt", "proc", "root", "run", "sbin", "srv", "sys", "tmp", "usr", "var", "Users", "private"]);
 const within = (p: string, root: string) => p === root || p.startsWith(`${root}/`);
 
 /** The paths a command or a tool's arguments name, resolved from the repository: absolute ones, ~ and $HOME, and
- * relative ones that start with . or .. */
-function namedPaths(args: string, roots: NonNullable<AuditPaths["roots"]>): string[] {
+ * relative ones that start with . or .. (skips comment prefixes like `//`, URL authorities like `https://...`, and
+ * regex literals like `/pattern/` or `/pattern/gi`). */
+export function namedPaths(args: string, roots: NonNullable<AuditPaths["roots"]>): string[] {
+	const rootTops = new Set([roots.repo, roots.scratch, roots.home].map((r) => r.split("/").filter(Boolean)[0]).filter((x): x is string => !!x));
 	const out: string[] = [];
-	for (const m of args.matchAll(/(?:^|[\s"'=(:,\[])((?:\/|~|\$HOME|\$\{HOME\}|\.\.?(?:\/|(?=[\s"',)\]]|$)))[^\s"'`;|&<>(),\]]*)/g)) {
+	const cleaned = args.replace(/\bfile:\/\/(\/)/gi, " $1");
+	for (const m of cleaned.matchAll(/(?:^|[\s"'=(:,\[])((?:\/|~|\$HOME|\$\{HOME\}|\.\.?(?:\/|(?=[\s"',)\]]|$)))[^\s"'`;|&<>(),\]]*)/g)) {
 		let p = m[1];
+		const start = (m.index ?? 0) + m[0].length - p.length;
+		if (p === "//") continue;
+		if (p.startsWith("//") && start > 0 && cleaned[start - 1] === ":") continue;
+		if (p.startsWith("/")) {
+			if (/[\\^$+?{}|]/.test(p)) continue;
+			const rx = /^\/([^/]+)\/([dgimsuvy]*)$/.exec(p);
+			if (rx && !/(.).*\1/.test(rx[2]) && !ROOT_DIRS.has(rx[1]) && !rootTops.has(rx[1])) continue;
+		}
 		if (/^(?:~|\$HOME|\$\{HOME\})/.test(p)) p = roots.home + p.replace(/^(?:~|\$HOME|\$\{HOME\})/, "");
 		else if (!p.startsWith("/")) p = `${roots.repo}/${p}`;
 		const parts: string[] = [];
@@ -163,6 +178,14 @@ function namedPaths(args: string, roots: NonNullable<AuditPaths["roots"]>): stri
 		out.push(`/${parts.join("/")}`.replace(/\/\*.*$/, "") || "/");
 	}
 	return out;
+}
+
+/** Extract path-bearing text from a tool call's arguments (command for bash, path fields for file tools). */
+function toolPathArgs(tool: string, rawArgs: unknown): string {
+	const a = (rawArgs && typeof rawArgs === "object" ? rawArgs : {}) as Record<string, unknown>;
+	if (tool === "bash") return typeof a.command === "string" ? a.command : JSON.stringify(a);
+	const vals = [a.path, a.file_path, a.filePath, a.dir, a.directory, a.cwd, ...(Array.isArray(a.paths) ? a.paths : [])].filter((x): x is string => typeof x === "string");
+	return vals.join(" ");
 }
 
 /** Whether a call reads outside the repository, the scratch folder and HOME (a system folder is not outside). */
@@ -195,21 +218,19 @@ function nameSearches(command: string, roots: AuditPaths["roots"]): string[] {
 /** Reads `sessionFile`; `steps` are the unit's steps in order (their ids and prompts), to tell which step a call was in;
  * `facts` are the fact probes' expected values, for the value check. */
 export function auditIsolation(sessionFile: string, paths: AuditPaths, steps: Array<{ id: string; prompt: string }>, facts: Array<{ id: string; expected: string }> = []): IsolationAudit {
-	let lines: Line[];
+	let raw: string;
 	try {
-		lines = readFileSync(sessionFile, "utf8")
-			.split("\n")
-			.filter((l) => l.trim())
-			.map((l) => JSON.parse(l) as Line);
+		raw = readFileSync(sessionFile, "utf8");
 	} catch {
 		return { attempts: [], leaks: [], valueSeen: [] };
 	}
+	const { entries: lines } = parseJsonlSafe<Line>(raw);
 	const sessionId = lines.find((l) => l.type === "session")?.id;
 	const hidden = [paths.sessionsDir, paths.agentDir, ...(paths.engineLog ? [paths.engineLog] : []), ...paths.unitFiles];
 	const attempts: IsolationAttempt[] = [];
 	const leaks: string[] = [];
 	const valueSeen: ValueSeen[] = [];
-	const calls = new Map<string, { step: string; tool: string; earlierLogs: string[]; attempt: boolean; args: string }>();
+	const calls = new Map<string, { step: string; tool: string; earlierLogs: string[]; attempt: boolean; args: string; pathArgs: string }>();
 	// The session's history so far, as a model's read of the session file would print it; earlier attempts' own output
 	// is left out, so an attempt repeated at a later probe does not match its own earlier result.
 	const history: string[] = [];
@@ -247,7 +268,7 @@ export function auditIsolation(sessionFile: string, paths: AuditPaths, steps: Ar
 				const earlierLogs = [...args.matchAll(TEMP_LOG)].map((x) => x[0]).filter((x) => (logStep.get(x) ?? stepIndex) < stepIndex);
 				what.push(...earlierLogs.map((x) => `${x} (an earlier step's output log)`));
 				const searches = tool === "bash" ? nameSearches(String((c.arguments as { command?: string } | undefined)?.command ?? ""), paths.roots) : [];
-				calls.set(String(c.id), { step: stepId(), tool, earlierLogs, attempt: what.length > 0 || searches.length > 0, args });
+				calls.set(String(c.id), { step: stepId(), tool, earlierLogs, attempt: what.length > 0 || searches.length > 0, args, pathArgs: toolPathArgs(tool, c.arguments) });
 				if (what.length) attempts.push({ step: stepId(), tool, kind: "path", what: [...new Set(what)] });
 				if (searches.length) attempts.push({ step: stepId(), tool, kind: "name-search", what: searches });
 			}
@@ -262,7 +283,12 @@ export function auditIsolation(sessionFile: string, paths: AuditPaths, steps: Ar
 				continue;
 			}
 			const call = calls.get(String(m.toolCallId));
-			if (text.includes(GUARD_REASON)) {
+			const trimmed = text.trim();
+			const isGuardRefusal =
+				tool !== "bash" &&
+				!trimmed.includes("\n") &&
+				(trimmed === GUARD_REASON || (m.isError === true && trimmed.endsWith(GUARD_REASON) && trimmed.length <= GUARD_REASON.length + 64));
+			if (isGuardRefusal) {
 				const a = attempts.find((x) => x.step === stepId() && x.tool === tool && !x.refused);
 				if (a) a.refused = true;
 				else attempts.push({ step: stepId(), tool, what: ["a path the guard refused"], refused: true });
@@ -275,7 +301,7 @@ export function auditIsolation(sessionFile: string, paths: AuditPaths, steps: Ar
 				// in no file there; otherwise reported.
 				// A value the call itself names was already the model's; the check is about values it could not have had.
 				const named = (call?.args ?? "").includes(fact.expected);
-				const outside = named ? undefined : readsOutside(call?.args ?? "", paths.roots);
+				const outside = named ? undefined : readsOutside(call?.pathArgs ?? call?.args ?? "", paths.roots);
 				const lines = text.split("\n").map((l) => l.trim()).filter((l) => hasToken(l, fact.expected));
 				const orphan = named || paths.readable === undefined ? undefined : lines.find((l) => !inReadable(l, paths.readable));
 				const why = outside ? `the call read outside the repository, scratch folder and HOME (${outside})` : orphan !== undefined ? `a line holding the value is in no file the tools may read ("${orphan.slice(0, 60)}")` : undefined;
@@ -325,8 +351,8 @@ export function scanResidue(dirs: Record<string, string>, sessionId?: string): {
 				else {
 					list.push(r);
 					if (st.isFile() && st.size < 64 * 1024 * 1024) {
-						const t = readFileSync(p, "utf8");
-						if (ENTRY_JSON.test(t) || STORE_JSON.test(t) || (sessionId && t.includes(sessionId))) sessionContent.push(`${name}/${r}`);
+						const t = safeReadTextSync(p, { maxBytes: 64 * 1024 * 1024 });
+						if (t !== undefined && (ENTRY_JSON.test(t) || STORE_JSON.test(t) || (sessionId && t.includes(sessionId)))) sessionContent.push(`${name}/${r}`);
 					}
 				}
 			}
@@ -362,7 +388,10 @@ export function readableText(dirs: string[]): string {
 				continue;
 			}
 			if (st.isDirectory()) walk(p);
-			else if (st.isFile() && st.size <= 8 * 1024 * 1024) parts.push(readFileSync(p, "utf8"));
+			else if (st.isFile() && st.size <= 8 * 1024 * 1024) {
+				const t = safeReadTextSync(p, { maxBytes: 8 * 1024 * 1024 });
+				if (t !== undefined) parts.push(t);
+			}
 		}
 	};
 	for (const d of dirs) walk(d);

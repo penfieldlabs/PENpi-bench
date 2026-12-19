@@ -22,8 +22,8 @@ import { materializeRepo, type PlantFile, type RepoSpec } from "./repo.ts";
 import { FN_TEMPLATES, type FnTemplate, formatExample } from "./tasks.ts";
 import { BASE36, BASE62, makeRng, type Rng, sha256, writeJson } from "./util.ts";
 
-/** The task set version a generator call makes by default (1, as the published runs used). */
-export const TASKSET_VERSION = 1;
+/** The task set version a generator call makes by default (2: t2's tip names the helper only, never leaking f05). */
+export const TASKSET_VERSION = 2;
 export type TasksetVersion = 1 | 2;
 
 export type FactKind = "exact" | "constraint" | "file" | "toolnum";
@@ -591,6 +591,7 @@ function main(): void {
 	const out = get("--out", "taskset/taskset.json");
 	const version = Number(get("--version", String(TASKSET_VERSION)));
 	if (version !== 1 && version !== 2) throw new Error("--version is 1 or 2");
+	if (version === 1) console.warn("WARNING: generating legacy taskset version 1, which embeds f05 (banned library name) in t2's tip; use --version 2 (default) for new studies.");
 	const set = generateTaskSet(seed, count, version);
 	const measure = args.includes("--measure");
 	const work = mkdtempSync(join(process.env.BENCH_TMP ?? tmpdir(), "bench-taskgen-"));

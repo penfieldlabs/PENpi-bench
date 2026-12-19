@@ -167,6 +167,7 @@ export function startRecordingProxy(upstream: string, markers: Record<string, st
 	const records: ProxyRecord[] = [];
 	const refuse = (res: ServerResponse, rec: ProxyRecord, why: string) => {
 		rec.refused = why;
+		rec.scanned ??= true;
 		rec.status = 403;
 		rec.endedAt = Date.now();
 		if (!res.headersSent) res.writeHead(403, { "content-type": "application/json" });
@@ -184,32 +185,53 @@ export function startRecordingProxy(upstream: string, markers: Record<string, st
 		// Review minor: when the agent aborts (a timeout, a cancelled turn), the upstream request is aborted too, so the
 		// provider stops generating and billing; the record says so.
 		let up: ReturnType<typeof send> | undefined;
+		let reqEnded = false;
+		const chunks: Buffer[] = [];
+		let size = 0;
+		const finishScan = () => {
+			if (rec.scanned) return;
+			const scan = markerScanner(markers);
+			for (const c of chunks) scan.push(c);
+			rec.scanned = true;
+			const found = scan.found();
+			if (found.length) rec.markers = found;
+		};
+		req.on("error", (error) => {
+			rec.clientAborted = true;
+			rec.error ??= error.message;
+			rec.endedAt ??= Date.now();
+			finishScan();
+			up?.destroy();
+		});
 		res.on("close", () => {
 			if (rec.endedAt !== undefined) return;
 			rec.clientAborted = true;
 			rec.endedAt = Date.now();
+			if (!reqEnded) finishScan();
 			up?.destroy();
 		});
-		const chunks: Buffer[] = [];
-		let size = 0;
 		req.on("data", (chunk: Buffer) => {
 			size += chunk.length;
 			if (size <= MAX_BODY) chunks.push(chunk);
 		});
 		req.on("end", () => {
+			reqEnded = true;
 			const body = Buffer.concat(chunks);
-			const scan = markerScanner(markers);
-			scan.push(body);
-			rec.scanned = true;
-			const found = scan.found();
-			if (found.length) rec.markers = found;
+			finishScan();
 			if (size > MAX_BODY) return refuse(res, rec, `the body is larger than ${MAX_BODY} bytes`);
+			if (rec.clientAborted) return;
 			const why = opts.authorization ? refusal({ method: req.method, url, authorization: req.headers.authorization }, body, opts) : undefined;
 			if (why) return refuse(res, rec, why);
 			// The key goes only on a request `refusal` let through; a proxy without a key forwards the agent's own header.
-			const { authorization: _agentAuth, ...rest } = req.headers;
-			const headers = { ...(opts.authorization ? rest : req.headers), host: target.host, "content-length": String(body.length), ...(opts.authorization ? { authorization: opts.authorization } : {}) };
-			delete (headers as Record<string, unknown>)["transfer-encoding"];
+			// Force identity encoding upstream so response bytes are never compressed when scanning for generation ids.
+			const { authorization: _agentAuth, "accept-encoding": _ae, "transfer-encoding": _te, ...rest } = req.headers;
+			const headers: Record<string, string | string[] | undefined> = {
+				...rest,
+				...(opts.authorization ? { authorization: opts.authorization } : req.headers.authorization ? { authorization: req.headers.authorization } : {}),
+				"accept-encoding": "identity",
+				host: target.host,
+				"content-length": String(body.length),
+			};
 			up = send(target, { method: req.method, headers }, (upRes) => {
 				rec.status = upRes.statusCode;
 				res.writeHead(upRes.statusCode ?? 502, upRes.headers);
@@ -237,8 +259,11 @@ export function startRecordingProxy(upstream: string, markers: Record<string, st
 				if (rec.clientAborted) return;
 				rec.error = error.message;
 				rec.endedAt = Date.now();
-				if (!res.headersSent) res.writeHead(502, { "content-type": "application/json" });
-				res.end(JSON.stringify({ error: { message: `bench proxy: upstream error: ${error.message}` } }));
+				if (res.headersSent) res.destroy(error);
+				else {
+					res.writeHead(502, { "content-type": "application/json" });
+					res.end(JSON.stringify({ error: { message: `bench proxy: upstream error: ${error.message}` } }));
+				}
 			});
 			if (rec.clientAborted) return up.destroy();
 			up.end(body);

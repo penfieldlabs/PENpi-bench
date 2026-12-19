@@ -373,7 +373,7 @@ test("amendment 2 (decision v4.2), withdrawn as a gate: the frozen file still lo
 		// A run that reads as gated in every other way (paid, clean, its agents pinned), pinned to the report-only file.
 		const gated = (dir: string) => {
 			const info = JSON.parse(readFileSync(join(dir, "run.json"), "utf8"));
-			writeFileSync(join(dir, "run.json"), JSON.stringify({ ...info, billing: { provider: "Morph", upstream: "https://openrouter.ai/api/v1" }, benchUncommittedChanges: 0, decisionSha256: sha256File(dsFile), agents: { candidate: { commit: "c".repeat(40), pinned: "c".repeat(40) } } }));
+			writeFileSync(join(dir, "run.json"), JSON.stringify({ ...info, finishedAt: "2026-12-01T00:00:00.000Z", billing: { provider: "Morph", upstream: "https://openrouter.ai/api/v1" }, benchUncommittedChanges: 0, decisionSha256: sha256File(dsFile), agents: { candidate: { commit: "c".repeat(40), pinned: "c".repeat(40) } } }));
 		};
 		const arms = { stock: 7, candidate: 9, reference: 9 };
 		storeRun(join(tmp, "deepseek-0.7.0"), { sessions: 4, arms, model: "deepseek/deepseek-v4.1-flash-1017" });

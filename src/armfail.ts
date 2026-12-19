@@ -60,6 +60,10 @@ export const CONSEQUENCE_REASONS: Array<[string, RegExp]> = [
 	["no engine cut entries", /^the session file has no engine cut entries/],
 	["engine refused to run", /^the context engine refused to run$/],
 	["prompt handled without a run", /^prompt \S+ was handled without a run \(engine refusal\?\)$/],
+	["model calls failing", /^model calls failing: /],
+	["unit time limit", /^unit over its time limit: /],
+	["replant target missed", /^only \d+ (cuts|compactions) before the replant \(needs \d+\)$/],
+	["replanted messages still in view", /^replanted messages still in the raw window before the probes/],
 ];
 
 /** The two reasons unit.ts writes when Pi reported the engine refusing to run: evidence of a refused run in itself. */
@@ -81,7 +85,7 @@ export interface ContextFailure {
 /** Rule B: a 429, a 5xx, an upstream or idle timeout, or no response. */
 export function isRefusal(error: string): boolean {
 	const e = error.toLowerCase();
-	if (/^\s*(429|5\d\d)\b|"code"\s*:\s*(429|5\d\d)\b|\bstatus(?: ?code)?\s*[:=]?\s*(429|5\d\d)\b/.test(e)) return true;
+	if (/(?:^|:\s*|\b(?:http|status(?: ?code)?|error)\s*[:=]?\s*)(429|5\d\d)\b(?![ \t]*(?:tokens?|chars?|bytes?|lines?|entries|items?|steps?|files?|ms|s|sec|seconds?)\b)|"code"\s*:\s*"?(429|5\d\d)"?\b/.test(e)) return true;
 	if (/rate.?limit|too many requests|overloaded|service unavailable|bad gateway|gateway timeout|internal server error/.test(e)) return true;
 	if (/\b(upstream|idle)\b.*\btime(d)?[ -]?out\b|\btime(d)?[ -]?out\b.*\b(upstream|idle)\b|request timed out|timeout waiting/.test(e)) return true;
 	// OpenRouter's bare "Provider returned error": the upstream failed with no status and no response (no content, no usage).

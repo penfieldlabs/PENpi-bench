@@ -7,8 +7,8 @@
  * sha256, and for a paid run a clean, committed checkout of this repository. The engine file is
  * re-hashed before every unit and after the run; a change stops the run.
  */
-import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join, relative, resolve } from "node:path";
+import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { probeInvalidProblem } from "./armfail.ts";
 import { endpointCheck } from "./billing.ts";
 import { checkEnv, fillPlaceholders, isBuiltinEngine, loadArms, loadDecision, loadModels, paidRun, piCli, type loadProfile } from "./config.ts";
@@ -125,8 +125,9 @@ export async function runProfile(a: RunArgs): Promise<UnitResult[]> {
 	const enginePath = a.enginePath ? resolve(a.enginePath) : undefined;
 	if (usesEngine && !enginePath) throw new Error("an arm loads the engine: pass --engine <file>");
 	if (usesEngine && !existsSync(enginePath!)) throw new Error(`engine file not found: ${enginePath}`);
-	// Review M2: units get the bench checkout hidden, task set included; a task set kept elsewhere would stay in sight.
-	if (!resolve(p.paths.taskset).startsWith(`${resolve(a.benchRoot)}/`)) throw new Error(`the task set ${p.paths.taskset} lies outside the bench checkout ${a.benchRoot}, which units get hidden; keep it inside`);
+	// Units get the bench checkout hidden, task set included; a task set kept elsewhere would stay in sight.
+	const benchRootReal = canonicalPath(a.benchRoot);
+	if (!canonicalPath(p.paths.taskset).startsWith(`${benchRootReal}/`)) throw new Error(`the task set ${p.paths.taskset} lies outside the bench checkout ${a.benchRoot}, which units get hidden; keep it inside`);
 	const tasksetText = readFileSync(p.paths.taskset);
 	const taskset = JSON.parse(tasksetText.toString("utf8")) as TaskSet;
 	const sessionsKey = a.sessions ?? p.sessions;
@@ -136,16 +137,19 @@ export async function runProfile(a: RunArgs): Promise<UnitResult[]> {
 		if (!s) throw new Error(`unknown session ${id}`);
 		return s;
 	});
+	const profileRegistered = taskset.subsets[p.sessions] ?? p.sessions.split(",").map((x) => x.trim());
 	// A paid rerun or retry (profile reruns "subset") runs only sessions the profile registers.
 	if (p.paid && a.sessions) {
-		const registered = taskset.subsets[p.sessions] ?? p.sessions.split(",").map((x) => x.trim());
-		const extra = sessionIds.filter((id) => !registered.includes(id));
+		const extra = sessionIds.filter((id) => !profileRegistered.includes(id));
 		if (extra.length) throw new Error(`profile ${p.name} is a paid run: --sessions may only name sessions it registers (not ${extra.join(", ")})`);
 	}
-	const runDir = resolve(a.runDir);
+	const isSubsetRun = sessionIds.length !== profileRegistered.length || profileRegistered.some((id) => !sessionIds.includes(id));
+	const runDir = canonicalPath(a.runDir);
+	const scratchRoot = canonicalPath(a.scratchRoot);
+	const referenceRunsReal = a.referenceRuns ? canonicalPath(a.referenceRuns) : undefined;
 	const runName = basename(runDir);
 	// git on the agent builds and the checkout (src/safegit.ts) hides what every unit's sandbox hides.
-	setRunHide(unitHide({ runDir, scratchRoot: a.scratchRoot, benchRoot: a.benchRoot, referenceRuns: a.referenceRuns }));
+	setRunHide(unitHide({ runDir, scratchRoot, benchRoot: benchRootReal, referenceRuns: referenceRunsReal }));
 
 	// ---- pins and pre-registration (nothing has been started or spent yet)
 	const engineSha = usesEngine ? sha256File(enginePath!) : undefined;
@@ -188,19 +192,19 @@ export async function runProfile(a: RunArgs): Promise<UnitResult[]> {
 		// Review minors (scratch refusal): every unit sees the root read-only, so a run's leftovers are out of a later
 		// unit's sight only inside the trees each unit gets empty (/tmp, /var/tmp, /run/user, /home). An isolated run keeps
 		// its run folder and scratch folder there, so no earlier run's leftovers are readable, wherever --scratch points.
-		const outside = [resolve(a.runDir), resolve(a.scratchRoot)].filter((d) => !hiddenFromUnits(d));
+		const outside = [runDir, scratchRoot].filter((d) => !hiddenFromUnits(d));
 		if (outside.length) throw new Error(`refusing to start ${p.name}: ${outside.join(" and ")} lie outside ${HIDDEN.join(", ")}, which every unit gets empty; a later unit could read what this run leaves there`);
 	}
 	const previous = existsSync(`${runDir}/run.json`) ? readJson<Record<string, unknown> & { engine?: { sha256?: string }; benchCommit?: string; isolation?: { mode?: string } }>(`${runDir}/run.json`) : undefined;
 	if (previous && !a.resume) throw new Error(`${runDir} already holds a run; use a new directory (or --resume)`);
 	// A resume needs a run to resume: --resume on a new folder would skip the scratch check of this run's own folder.
 	if (a.resume && !previous) throw new Error(`${runDir} holds no run (no run.json): nothing to resume`);
-	const leftovers = scratchLeftovers(resolve(a.scratchRoot), runName, !!a.resume);
+	const leftovers = scratchLeftovers(scratchRoot, runName, !!a.resume);
 	if (leftovers.length)
 		throw new Error(
-			`refusing to start ${p.name}: the scratch folder ${resolve(a.scratchRoot)} holds files from an earlier run (${leftovers.join(", ")}). A unit's agent can read them (LIMITATIONS.md, "Isolation"). Move or delete them first; the bench never deletes them itself.`,
+			`refusing to start ${p.name}: the scratch folder ${scratchRoot} holds files from an earlier run (${leftovers.join(", ")}). A unit's agent can read them (LIMITATIONS.md, "Isolation"). Move or delete them first; the bench never deletes them itself.`,
 		);
-	if (a.resume && previous && "referenceRuns" in previous && (previous.referenceRuns ?? null) !== (a.referenceRuns ? resolve(a.referenceRuns) : null))
+	if (a.resume && previous && "referenceRuns" in previous && (previous.referenceRuns ?? null) !== (referenceRunsReal ?? null))
 		throw new Error(`this run started with --reference-runs ${String(previous.referenceRuns ?? "(none)")}; resume it with the same`);
 	if (a.resume && previous && (previous.isolation?.mode ?? "none") !== isolation.mode)
 		throw new Error(`this run started with isolation "${previous.isolation?.mode ?? "none"}", now "${isolation.mode}"; refusing to resume`);
@@ -269,8 +273,8 @@ export async function runProfile(a: RunArgs): Promise<UnitResult[]> {
 		// The proxy flags Pi's summarization prompts and the decision file's allowlisted auxiliary request kinds (R4).
 		requestMarkers: requestMarkers(decision),
 		key,
-		benchRoot: resolve(a.benchRoot),
-		referenceRuns: a.referenceRuns ? resolve(a.referenceRuns) : undefined,
+		benchRoot: benchRootReal,
+		referenceRuns: referenceRunsReal,
 		tasksetSha256: sha256(tasksetText),
 		options: {
 			promptTimeoutMs: a.promptTimeoutMs ?? p.promptTimeoutMs ?? models.promptTimeoutMs ?? 900_000,
@@ -278,7 +282,7 @@ export async function runProfile(a: RunArgs): Promise<UnitResult[]> {
 			keepRepos: a.keepRepos,
 			logDeltas: a.logDeltas,
 			capChars: a.capChars,
-			scratchRoot: resolve(a.scratchRoot),
+			scratchRoot,
 			isolation: isolation.mode,
 			unitMaxMs: unitLimit(p.paid),
 			...(p.tokenizerFiles ? { tokenizers: { from: tokenizerDir(p.tokenizerFiles, a.tokenizerDir), arms: p.tokenizerFiles.arms, pins: p.tokenizerFiles.pins } } : {}),
@@ -315,8 +319,10 @@ export async function runProfile(a: RunArgs): Promise<UnitResult[]> {
 			tasksetSeed: taskset.seed,
 			tokenizer: p.tokenizer ?? null,
 			isolation,
-			referenceRuns: a.referenceRuns ? resolve(a.referenceRuns) : null,
+			referenceRuns: referenceRunsReal ?? null,
 			sessions: sessionIds,
+			profileSessions: profileRegistered,
+			subset: isSubsetRun,
 			orderSeed: p.orderSeed,
 			unitOrder: order.map((u) => `${u.arm.id}/${u.session.id}`),
 			agents: Object.fromEntries(
@@ -391,7 +397,7 @@ export async function runProfile(a: RunArgs): Promise<UnitResult[]> {
 	// summarized already, writes its summary beside it under a new name.
 	const stamp = nowIso().replace(/[:.]/g, "-");
 	const out = aborted ? `summary-at-abort-${stamp}` : existsSync(join(runDir, "summary.md")) ? `summary-after-resume-${stamp}` : undefined;
-	const { markdown } = summarizeRun(runDir, decision, { decisionPath: p.paths.decision, out, referenceRuns: a.referenceRuns ? resolve(a.referenceRuns) : undefined });
+	const { markdown } = summarizeRun(runDir, decision, { decisionPath: p.paths.decision, out, referenceRuns: referenceRunsReal });
 	console.log(`\nsummary: ${runDir}/${out ?? "summary"}.md\n`);
 	console.log(markdown.split("\n## Decisions")[1] ? `## Decisions${markdown.split("\n## Decisions")[1]}` : "");
 	if (aborted) throw new Error(`run aborted: ${aborted}`);
@@ -462,4 +468,21 @@ export function scratchLeftovers(scratchRoot: string, runName: string, resume: b
 	return readdirSync(scratchRoot)
 		.filter((e) => e !== runName || (!resume && readdirSync(join(scratchRoot, e)).length > 0))
 		.sort();
+}
+
+/** Canonicalize a path even when its leaf directories do not exist yet, so symlinks in any parent are resolved. */
+export function canonicalPath(p: string): string {
+	let cur = resolve(p);
+	const tail: string[] = [];
+	while (true) {
+		try {
+			const real = realpathSync(cur);
+			return tail.length ? join(real, ...tail.reverse()) : real;
+		} catch {
+			const parent = dirname(cur);
+			if (parent === cur) return tail.length ? join(cur, ...tail.reverse()) : cur;
+			tail.push(basename(cur));
+			cur = parent;
+		}
+	}
 }

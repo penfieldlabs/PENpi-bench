@@ -95,7 +95,7 @@ test("(5) a task whose module was not found is not compliant in both readings; i
 	const [, marked, other] = r.units[0].probes as TaskProbeResult[];
 	assert.equal(compliant(marked, "module"), false);
 	assert.equal(compliant(marked, "checker"), false);
-	assert.equal(ruleOk(marked, "lib", "module"), null, "per-rule tables keep n/a");
+	assert.equal(ruleOk(marked, "lib", "module"), false, "noModule fails per-rule checks consistently with compliant()");
 	assert.equal(compliant(other, "module"), true);
 });
 

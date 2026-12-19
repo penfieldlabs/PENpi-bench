@@ -7,7 +7,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { GATE_SETS, readGate, type TaskSetKey } from "../src/gate.ts";
-import { clean, DECISION, type FixtureUnit, gateBench, removeBench, writeRun } from "./fixtures/gate-runs.ts";
+import { clean, DECISION, DECISION_SHA256, type FixtureUnit, gateBench, removeBench, writeRun } from "./fixtures/gate-runs.ts";
 
 const root = gateBench();
 after(() => removeBench(root));
@@ -23,7 +23,8 @@ function firstPass(over: Partial<Record<TaskSetKey, FixtureUnit[]>> = {}, opts: 
 	}
 	return { dir, first };
 }
-const read = (first: Map<TaskSetKey, string>, rerun = new Map<TaskSetKey, string>(), stopped: string[] = []) => readGate({ first, rerun, retry: new Map(), stopped, decision: DECISION, benchRoot: root });
+const read = (first: Map<TaskSetKey, string>, rerun = new Map<TaskSetKey, string>(), stopped: string[] = []) =>
+	readGate({ first, rerun, retry: new Map(), stopped, decision: DECISION, decisionSha256: DECISION_SHA256, benchRoot: root });
 
 test("gate reading fixture: clean first-pass runs read PASS, with nothing to rerun", () => {
 	const g = read(firstPass().first);
@@ -74,7 +75,7 @@ test("gate reading: thrash that can't be measured (no valid candidate unit in a 
 	const bad = (["candidate", "reference"] as const).flatMap((arm) => ["s01", "s02"].map((session): FixtureUnit => ({ arm, session, valid: false })));
 	const g = read(firstPass({ "v3-hard": bad }).first);
 	assert.equal(g.verdict, "REPEAT RUN");
-	assert.ok(g.reasons.includes("ship gate, v3-hard: thrash not measurable (no valid candidate unit in the first pass)"), g.reasons.join(" | "));
+	assert.ok(g.reasons.includes("ship gate, v3-hard: thrash not measurable (no valid kept pair in the first pass)"), g.reasons.join(" | "));
 	const ship = g.ship.find((s) => s.taskset === "v3-hard")!;
 	assert.ok(Number.isNaN(ship.retrievedPerFactProbe));
 	// Unmeasured thrash adds no FAIL of its own.

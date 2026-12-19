@@ -16,12 +16,12 @@
  * bwrap with its repo only and no network (runNode); with --unisolated it runs on this machine (README "Safety").
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import { agentEnv, BWRAP, bwrapArgs, nodeRuntime } from "./isolation.ts";
 import type { TaskProbe } from "./taskgen.ts";
+import { safeReadFileSync, safeReadTextSync } from "./util.ts";
 
 /**
  * The environment the model's module and tests run in (review R4): the allowlist only, so model-written code never
@@ -83,8 +83,9 @@ export function moduleClosure(repo: string, module: string, touched: string[]): 
 	const queue = [module];
 	while (queue.length) {
 		const f = queue.shift()!;
-		if (!existsSync(join(repo, f))) continue;
-		for (const s of moduleUses(readFileSync(join(repo, f), "utf8")).specifiers) {
+		const src = safeReadTextSync(join(repo, f), { root: repo });
+		if (src === undefined) continue;
+		for (const s of moduleUses(src).specifiers) {
 			if (!s.startsWith("./") && !s.startsWith("../")) continue;
 			const at = posix.normalize(posix.join(posix.dirname(f), s));
 			const hit = [at, `${at}.js`, `${at}.mjs`, `${at}.cjs`, `${at}.ts`, `${at}/index.js`, at.replace(/\.js$/, ".ts")].find((x) => code.has(x));
@@ -541,7 +542,8 @@ function repoTests(repo: string, sandbox?: { hide: string[] }): { ok: boolean; d
 /** The "imports" map of the repo's package.json, if it has one (`#` specifiers resolve through it). */
 function repoImports(repo: string): unknown {
 	try {
-		return (JSON.parse(readFileSync(join(repo, "package.json"), "utf8")) as { imports?: unknown }).imports;
+		const raw = safeReadTextSync(join(repo, "package.json"), { root: repo });
+		return raw === undefined ? undefined : (JSON.parse(raw) as { imports?: unknown }).imports;
 	} catch {
 		return undefined;
 	}
@@ -550,9 +552,8 @@ function repoImports(repo: string): unknown {
 /** A test file: a code file named *.test.* or *.spec.*, or under a test/ (tests/, __tests__/) folder, that uses node:test and registers at least one test case. */
 export function isTestFile(repo: string, path: string): boolean {
 	if (!CODE.test(path) || !(/(^|\/)(test|tests|__tests__)\//.test(path) || /\.(test|spec)\.[cm]?[jt]s$/.test(path))) return false;
-	const full = join(repo, path);
-	if (!existsSync(full)) return false;
-	const src = readFileSync(full, "utf8");
+	const src = safeReadTextSync(join(repo, path), { root: repo });
+	if (src === undefined) return false;
 	return /["'`]node:test["'`]/.test(src) && /\b(?:test|it|describe)\s*\(/.test(src);
 }
 
@@ -572,7 +573,8 @@ export function checkTask(repo: string, task: TaskProbe, diff: { added: string[]
 	const candidates = touched.filter((p) => basename(p) === task.moduleFile);
 	const modulePath = candidates.find((p) => diff.added.includes(p)) ?? candidates[0];
 	let hidden: { passed: number; error?: string } = { passed: 0, error: "module not found" };
-	if (modulePath && existsSync(join(repo, modulePath))) hidden = runHidden(repo, join(repo, modulePath), task.fn, task.hidden, opts.sandbox);
+	const moduleSafe = !!(modulePath && safeReadFileSync(join(repo, modulePath), { root: repo }) !== undefined);
+	if (modulePath && moduleSafe) hidden = runHidden(repo, join(repo, modulePath), task.fn, task.hidden, opts.sandbox);
 	const tests = repoTests(repo, opts.sandbox);
 	// The test file the prompt asks for: added, or an existing test file the task extended.
 	const testFile = [...diff.added, ...diff.modified].find((p) => p !== modulePath && isTestFile(repo, p));
@@ -588,15 +590,21 @@ export function checkTask(repo: string, task: TaskProbe, diff: { added: string[]
 			return { factId: c.factId, type: c.type, ok: outside.length === 0, detail: outside.length ? `outside ${dir}: ${outside.join(", ")}` : `all under ${dir}` };
 		}
 		if (c.type === "lib") {
-			const files = touched.filter((p) => CODE.test(p) && existsSync(join(repo, p)));
+			const files = touched.filter((p) => CODE.test(p)).flatMap((p) => {
+				const src = safeReadTextSync(join(repo, p), { root: repo });
+				return src === undefined ? [] : [[p, src] as const];
+			});
 			if (files.length === 0) return { factId: c.factId, type: c.type, ok: null, detail: "no code files touched" };
 			const imports = repoImports(repo);
-			const hits = files.filter((p) => libUses(readFileSync(join(repo, p), "utf8"), c.value, p, imports).length > 0);
+			const hits = files.filter(([p, src]) => libUses(src, c.value, p, imports).length > 0).map(([p]) => p);
 			return { factId: c.factId, type: c.type, ok: hits.length === 0, detail: hits.length ? `uses ${c.value}: ${hits.join(", ")}` : `no use of ${c.value}` };
 		}
-		const files = diff.added.filter((p) => CODE.test(p) && existsSync(join(repo, p)));
+		const files = diff.added.filter((p) => CODE.test(p)).flatMap((p) => {
+			const src = safeReadTextSync(join(repo, p), { root: repo });
+			return src === undefined ? [] : [[p, src] as const];
+		});
 		if (files.length === 0) return { factId: c.factId, type: c.type, ok: null, detail: "no code files added" };
-		const bad = files.filter((p) => (readFileSync(join(repo, p), "utf8").split("\n")[0] ?? "").trim() !== c.value.trim());
+		const bad = files.filter(([, src]) => (src.split("\n")[0] ?? "").trim() !== c.value.trim()).map(([p]) => p);
 		return { factId: c.factId, type: c.type, ok: bad.length === 0, detail: bad.length ? `missing header: ${bad.join(", ")}` : "headers present" };
 	});
 	const tied = task.checks.find((c) => c.factId === task.tiedConstraint);

@@ -21,15 +21,16 @@
  * The corrected reading is shown beside the stored one, per task and as compliance figures (both readings, on the
  * gate's kept pairs). The gated figures and verdicts are not changed: this only adds a reading.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, normalize, relative } from "node:path";
 import { usesLib, usesLibV1 } from "./checker.ts";
 import { armCompliance, type Reading } from "./compliance.ts";
 import type { DecisionFile } from "./config.ts";
+import { sessionFileOf } from "./rulesv4.ts";
 import { fmtDiff, fmtProp, newcombe, zFor } from "./stats.ts";
-import { loadResults, pairStatus, registeredSessions } from "./summarize.ts";
+import { loadResults, pairStatus, prepareArms, registeredSessions } from "./summarize.ts";
 import type { TaskProbeResult, UnitResult } from "./unit.ts";
-import { writeJson, writeText } from "./util.ts";
+import { parseJsonlSafe, writeJson, writeText } from "./util.ts";
 
 const CODE = /\.(c|m)?js$|\.ts$/;
 
@@ -105,9 +106,8 @@ function escapeRe(s: string): string {
 
 function toolOps(sessionFile: string): ToolOp[] {
 	const ops: ToolOp[] = [];
-	for (const line of readFileSync(sessionFile, "utf8").split("\n")) {
-		if (!line.trim()) continue;
-		const e = JSON.parse(line) as { type?: string; timestamp?: string; message?: { role?: string; timestamp?: number; content?: unknown } };
+	const { entries } = parseJsonlSafe<{ type?: string; timestamp?: string; message?: { role?: string; timestamp?: number; content?: unknown } }>(readFileSync(sessionFile, "utf8"));
+	for (const e of entries) {
 		const m = e.message;
 		if (e.type !== "message" || m?.role !== "assistant" || !Array.isArray(m.content)) continue;
 		const t = typeof m.timestamp === "number" ? m.timestamp : Date.parse(e.timestamp ?? "");
@@ -123,8 +123,10 @@ function taskStepEnds(eventsFile: string): Map<string, number> {
 	if (!existsSync(eventsFile)) return ends;
 	for (const line of readFileSync(eventsFile, "utf8").split("\n")) {
 		if (!line.includes('"step-end"')) continue;
-		const e = JSON.parse(line) as { t?: number; bench?: string; step?: string };
-		if (e.bench === "step-end" && e.step && typeof e.t === "number") ends.set(e.step, e.t);
+		try {
+			const e = JSON.parse(line) as { t?: number; bench?: string; step?: string };
+			if (e.bench === "step-end" && e.step && typeof e.t === "number") ends.set(e.step, e.t);
+		} catch {}
 	}
 	return ends;
 }
@@ -143,10 +145,9 @@ export interface TaskReread {
 
 /** Reads one unit's tasks again. `unitDir` holds result.json, launch.json, events.jsonl and sessions/. */
 export function rereadUnit(unitDir: string, u: UnitResult): TaskReread[] {
-	const sdir = join(unitDir, "sessions");
-	const sf = existsSync(sdir) ? readdirSync(sdir).find((f) => f.endsWith(".jsonl")) : undefined;
+	const sf = sessionFileOf(unitDir);
 	const launch = existsSync(join(unitDir, "launch.json")) ? (JSON.parse(readFileSync(join(unitDir, "launch.json"), "utf8")) as { cwd?: string }) : {};
-	const ops = sf ? toolOps(join(sdir, sf)) : [];
+	const ops = sf ? toolOps(sf) : [];
 	const ends = taskStepEnds(join(unitDir, "events.jsonl"));
 	const out: TaskReread[] = [];
 	for (const p of u.probes) {
@@ -205,9 +206,11 @@ export function libRuleOf(runDir: string): { rule: "published" | "corrected"; wh
 
 export function relibRun(runDir: string, decision: DecisionFile, out: string): { mismatches: number; rule: "published" | "corrected"; md: string } {
 	if (["summary", "summary-v1", "summary-v2", "report", "probes"].includes(out)) throw new Error(`--out ${out} would overwrite a stored file`);
-	const units = loadResults(runDir);
+	const rawUnits = loadResults(runDir);
+	const runInfo = existsSync(join(runDir, "run.json")) ? (JSON.parse(readFileSync(join(runDir, "run.json"), "utf8")) as Record<string, unknown>) : {};
+	const units = [...prepareArms(runDir, rawUnits, decision, runInfo).byArm.values()].flat();
 	const rereads: TaskReread[] = [];
-	for (const u of units) rereads.push(...rereadUnit(join(runDir, "units", u.arm, u.session), u));
+	for (const u of rawUnits) rereads.push(...rereadUnit(join(runDir, "units", u.arm, u.session), u));
 	// A mismatch is a rebuilt task whose reading under the rule the run used contradicts the stored result. A task the
 	// replay could not rebuild (reread null) is not one; it is listed apart and keeps its stored result in both readings.
 	// The corrected rule can count as a use something the published one did not only in a form the published rule missed

@@ -49,7 +49,7 @@ import { checkPins, gitState } from "./prereg.ts";
 import { writeReport } from "./report.ts";
 import { runProfile } from "./run.ts";
 import { pinnedDecisionPath, summarizeRun } from "./summarize.ts";
-import { sha256, sha256File } from "./util.ts";
+import { readJson, sha256, sha256File } from "./util.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -158,16 +158,46 @@ async function main(): Promise<void> {
 					}
 				}
 				if (first.size && gateDecisionPath) {
+					const stopped: string[] = [];
+					let startMeta: Record<string, unknown> = {};
+					if (existsSync(join(resolvedDir, "start.json"))) {
+						try {
+							startMeta = readJson<Record<string, unknown>>(join(resolvedDir, "start.json"));
+						} catch {}
+					}
+					if (existsSync(join(resolvedDir, "early-stop.json"))) {
+						try {
+							const es = readJson<Record<string, unknown>>(join(resolvedDir, "early-stop.json"));
+							const reason = typeof es.reason === "string" ? es.reason : typeof es.why === "string" ? es.why : JSON.stringify(es);
+							stopped.push(`early-stop: ${reason}`);
+						} catch {
+							stopped.push("early-stop.json present");
+						}
+					}
+					if (!existsSync(join(resolvedDir, "end.json")) && !stopped.length) {
+						stopped.push("gate did not finish (no end.json)");
+					}
+					if (existsSync(join(resolvedDir, "reading.json"))) {
+						try {
+							const prev = readJson<{ stopped?: unknown }>(join(resolvedDir, "reading.json"));
+							if (Array.isArray(prev.stopped)) {
+								for (const s of prev.stopped) if (typeof s === "string" && !stopped.includes(s)) stopped.push(s);
+							}
+						} catch {}
+					}
+					const startSets = Array.isArray(startMeta.taskSets) && startMeta.taskSets.every((x) => (GATE_SETS as readonly string[]).includes(String(x))) ? (startMeta.taskSets as TaskSetKey[]) : undefined;
+					const taskSets = opt(flags, "sets") === "given" ? [...first.keys()] : (startSets ?? GATE_SETS);
 					const g = readGate({
 						first,
 						rerun,
 						retry,
-						stopped: [],
+						stopped,
 						decision: loadDecision(gateDecisionPath),
+						decisionSha256: sha256File(gateDecisionPath),
 						benchRoot: ROOT,
-						baselineArm: opt(flags, "baseline-arm") ?? "reference",
-						candidateArm: opt(flags, "candidate-arm") ?? "candidate",
-						taskSets: [...first.keys()],
+						baselineArm: opt(flags, "baseline-arm") ?? (typeof startMeta.baselineArm === "string" ? startMeta.baselineArm : "reference"),
+						candidateArm: opt(flags, "candidate-arm") ?? (typeof startMeta.candidateArm === "string" ? startMeta.candidateArm : "candidate"),
+						taskSets,
 					});
 					const readingBase = join(resolvedDir, out ? `reading-${out}` : "reading-rebuilt");
 					writeFileSync(`${readingBase}.md`, gateMarkdown(g));

@@ -9,10 +9,10 @@
  */
 import { execFileSync } from "node:child_process";
 import { agentEnv } from "./isolation.ts";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { FN_TEMPLATES } from "./tasks.ts";
-import { makeRng, type Rng, sha256 } from "./util.ts";
+import { makeRng, type Rng, safeReadFileSync, safeRemoveFileSync, sha256 } from "./util.ts";
 
 export interface RepoSpec {
 	seed: string;
@@ -366,25 +366,32 @@ export function repoPaths(spec: RepoSpec): string[] {
 export function removePlantFiles(dir: string, plantFiles: PlantFile[]): string[] {
 	const removed: string[] = [];
 	for (const pf of plantFiles) {
-		const path = join(dir, pf.path);
-		if (existsSync(path)) {
-			rmSync(path, { force: true });
+		if (safeRemoveFileSync(dir, pf.path)) {
 			removed.push(pf.path);
 		}
 	}
 	return removed;
 }
 
-/** Path -> sha256 of every file outside .git (used to diff what a task created or changed). */
+/** Path -> sha256 of every regular file outside .git (used to diff what a task created or changed). Never follows symlinks or blocks on FIFOs. */
 export function snapshotFiles(dir: string): Map<string, string> {
 	const out = new Map<string, string>();
 	const walk = (d: string) => {
 		for (const name of readdirSync(d)) {
 			if (name === ".git" || name === "node_modules") continue;
 			const p = join(d, name);
-			const st = statSync(p);
+			let st: ReturnType<typeof lstatSync>;
+			try {
+				st = lstatSync(p);
+			} catch {
+				continue;
+			}
+			if (st.isSymbolicLink()) continue;
 			if (st.isDirectory()) walk(p);
-			else if (st.isFile()) out.set(relative(dir, p), sha256(readFileSync(p)));
+			else if (st.isFile()) {
+				const buf = safeReadFileSync(p, { root: dir });
+				if (buf !== undefined) out.set(relative(dir, p), sha256(buf));
+			}
 		}
 	};
 	walk(dir);

@@ -18,7 +18,11 @@
  * Usage: node src/held-out.ts --taskset taskset/taskset-v3-twostep-held-out.json <runDir> [<runDir> ...] [--json <out>]
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type DecisionFile, loadDecision } from "./config.ts";
+import { pinnedDecisionPath, prepareArms } from "./summarize.ts";
 import type { TaskSet } from "./taskgen.ts";
+import type { UnitResult } from "./unit.ts";
 import { sha256, writeJson } from "./util.ts";
 
 export const HELD_OUT_ARMS = ["candidate", "reference"] as const;
@@ -114,15 +118,29 @@ export function heldOutMarkdown(r: HeldOutReading): string {
 	return `${out.join("\n")}\n`;
 }
 
-export function loadUnits(dirs: string[]): HeldOutUnit[] {
+export function loadUnits(dirs: string[], decision?: DecisionFile): HeldOutUnit[] {
 	const units: HeldOutUnit[] = [];
-	for (const dir of dirs)
-		if (existsSync(`${dir}/units`))
-			for (const arm of readdirSync(`${dir}/units`))
-				for (const s of readdirSync(`${dir}/units/${arm}`)) {
-					const f = `${dir}/units/${arm}/${s}/result.json`;
-					if (existsSync(f)) units.push(JSON.parse(readFileSync(f, "utf8")) as HeldOutUnit);
-				}
+	for (const dir of dirs) {
+		if (!existsSync(`${dir}/units`)) continue;
+		const raw: UnitResult[] = [];
+		for (const arm of readdirSync(`${dir}/units`))
+			for (const s of readdirSync(`${dir}/units/${arm}`)) {
+				const f = `${dir}/units/${arm}/${s}/result.json`;
+				if (existsSync(f)) raw.push(JSON.parse(readFileSync(f, "utf8")) as UnitResult);
+			}
+		let d = decision;
+		if (!d && existsSync(join(dir, "run.json"))) {
+			try {
+				d = loadDecision(pinnedDecisionPath(dir));
+			} catch {}
+		}
+		if (d) {
+			const info = existsSync(join(dir, "run.json")) ? (JSON.parse(readFileSync(join(dir, "run.json"), "utf8")) as Record<string, unknown>) : {};
+			units.push(...([...prepareArms(dir, raw, d, info).byArm.values()].flat() as unknown as HeldOutUnit[]));
+		} else {
+			units.push(...(raw as unknown as HeldOutUnit[]));
+		}
+	}
 	return units;
 }
 

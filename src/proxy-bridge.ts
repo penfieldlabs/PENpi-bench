@@ -42,13 +42,19 @@ const server = createServer((client) => {
 	};
 	client.on("error", teardown);
 	upstream.on("error", teardown);
-	client.on("close", () => {
+	client.on("close", (hadError) => {
 		sockets.delete(client);
-		if (!upstream.destroyed) upstream.destroy();
+		if (!upstream.destroyed) {
+			if (hadError) upstream.destroy();
+			else upstream.end();
+		}
 	});
-	upstream.on("close", () => {
+	upstream.on("close", (hadError) => {
 		sockets.delete(upstream);
-		if (!client.destroyed) client.destroy();
+		if (!client.destroyed) {
+			if (hadError) client.destroy();
+			else client.end();
+		}
 	});
 	client.pipe(upstream);
 	upstream.pipe(client);
@@ -73,14 +79,20 @@ server.listen(port, "127.0.0.1", () => {
 			child.kill(sig);
 		} catch {}
 	};
-	process.on("SIGINT", () => forward("SIGINT"));
-	process.on("SIGTERM", () => forward("SIGTERM"));
+	const onSigInt = () => forward("SIGINT");
+	const onSigTerm = () => forward("SIGTERM");
+	process.on("SIGINT", onSigInt);
+	process.on("SIGTERM", onSigTerm);
 	child.on("error", (err) => {
+		process.off("SIGINT", onSigInt);
+		process.off("SIGTERM", onSigTerm);
 		process.stderr.write(`proxy-bridge: spawn failed: ${err.message}\n`);
 		closeAll();
 		server.close(() => process.exit(127));
 	});
 	child.on("exit", (code, signal) => {
+		process.off("SIGINT", onSigInt);
+		process.off("SIGTERM", onSigTerm);
 		closeAll();
 		server.close(() => {
 			if (signal) process.kill(process.pid, signal);

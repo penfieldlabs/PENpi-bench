@@ -1340,7 +1340,11 @@ export interface SummarizeOptions {
  *   - from record version 2 on (fixes-2): every agent a bench build, unchanged from start to end (review R5), and the
  *     units isolated.
  */
-export function gateStanding(runInfo: Record<string, unknown>, readingSha256: string | null): string[] {
+export function gateStanding(
+	runInfo: Record<string, unknown>,
+	readingSha256: string | null,
+	opts: { allowSubset?: boolean; expectedSessions?: string[] } = {},
+): string[] {
 	const out: string[] = [];
 	const billing = runInfo.billing as { upstream?: string } | null | undefined;
 	if (runInfo.mock === true || !billing?.upstream || !isRemoteUrl(billing.upstream)) out.push(`not paid (${billing?.upstream ? `billing upstream ${billing.upstream}` : "no billing upstream"}${runInfo.mock === true ? ", a mock run" : ""})`);
@@ -1352,12 +1356,35 @@ export function gateStanding(runInfo: Record<string, unknown>, readingSha256: st
 	if (!Object.keys(agents).length) out.push("run.json names no agent build");
 	for (const [n, g] of Object.entries(agents)) if (!g.pinned || g.commit !== g.pinned) out.push(`agent ${n} is not pinned (ran ${g.commit ?? "?"}, pinned ${g.pinned ?? "none"})`);
 	if (runInfo.aborted) out.push(`the run was aborted (${String(runInfo.aborted)})`);
+	if (typeof runInfo.finishedAt !== "string" || !runInfo.finishedAt.trim()) out.push("the run did not finish (no finishedAt in run.json)");
+	if (!opts.allowSubset) {
+		if (runInfo.subset === true) out.push("the run was a session subset (not the full registered session list)");
+		else {
+			const ran = registeredSessions(runInfo);
+			const expected =
+				Array.isArray(runInfo.profileSessions) && runInfo.profileSessions.every((x) => typeof x === "string")
+					? (runInfo.profileSessions as string[])
+					: opts.expectedSessions;
+			if (ran && expected && expected.some((id) => !ran.includes(id))) {
+				out.push(`the run executed only a subset of registered sessions (${ran.length} of ${expected.length})`);
+			}
+		}
+	}
 	if (Number(runInfo.recordVersion ?? 1) >= 2) {
 		const atEnd = (runInfo.agentTreeSha256AtEnd ?? {}) as Record<string, string>;
 		for (const [n, g] of Object.entries(agents)) {
 			if (!g.build?.ok) out.push(`agent ${n} was not a bench build of its pin (review R5)`);
-			// fixes-3 (review minor): the end against the hash run.json kept at the start, not the build's own record.
-			else if (runInfo.finishedAt && atEnd[n] !== (g.build.treeSha256AtStart ?? g.build.tree?.sha256)) out.push(`agent ${n}'s build changed during the run`);
+			// Check end-of-run build hash unconditionally so killed or tampered runs cannot bypass build verification.
+			else if (atEnd[n] !== (g.build.treeSha256AtStart ?? g.build.tree?.sha256)) {
+				out.push(atEnd[n] ? `agent ${n}'s build changed during the run` : `agent ${n}'s build was not hashed at the end of the run`);
+			}
+		}
+		const eng = runInfo.engine as { sha256?: string } | null | undefined;
+		if (eng && typeof eng.sha256 === "string" && eng.sha256) {
+			const engEnd = typeof runInfo.engineSha256AtEnd === "string" ? runInfo.engineSha256AtEnd : undefined;
+			if (engEnd !== eng.sha256) {
+				out.push(engEnd ? `the engine file changed during the run (${eng.sha256.slice(0, 12)} -> ${engEnd.slice(0, 12)})` : "the engine file was not hashed at the end of the run");
+			}
 		}
 		if ((runInfo.isolation as { mode?: string } | undefined)?.mode !== "bwrap") out.push("the units were not isolated");
 	}
@@ -1848,11 +1875,22 @@ export function applyV4(decisions: Decision[], c: { runDir: string; byArm: Map<s
 		const flagged = [...T, ...B].flatMap((u) => {
 			const f = join(c.runDir, "units", u.arm, u.session, "billing.json");
 			if (!existsSync(f)) return [];
-			const b = readJson<{ withGenerationId?: number; missing?: string[]; noProvider?: string[]; endpoints?: Record<string, number> }>(f);
+			const b = readJson<{
+				requests?: number;
+				withGenerationId?: number;
+				rows?: Array<{ status?: number; generationId?: string; refused?: string; clientAborted?: boolean }>;
+				missing?: string[];
+				noProvider?: string[];
+				endpoints?: Record<string, number>;
+			}>(f);
 			const ids = b.withGenerationId ?? 0;
-			const notReturned = b.missing?.length ?? 0;
+			const unattributed = b.rows
+				? b.rows.filter((r) => !r.generationId && !r.refused && !r.clientAborted && (r.status === undefined || r.status === 200)).length
+				: Math.max(0, (b.requests ?? ids) - ids);
+			const total = ids + unattributed;
+			const notReturned = (b.missing?.length ?? 0) + unattributed;
 			const why = [
-				...(ids > 0 && notReturned / ids > max ? [`${notReturned} of ${ids} not returned`] : []),
+				...(total > 0 && notReturned / total > max ? [`${notReturned} of ${total} not returned`] : []),
 				...(b.noProvider?.length ? [`${b.noProvider.length} with no provider name`] : []),
 				...(Object.keys(b.endpoints ?? {}).length > 1 ? [`${Object.keys(b.endpoints!).length} endpoints`] : []),
 			];
@@ -1997,22 +2035,28 @@ export function summarizeRun(runDir: string, decision: DecisionFile, opts: Summa
 		const problem = summaryWriteProblem(runDir, runInfo, opts.decisionPath);
 		if (problem) throw new Error(problem);
 	}
-	const results = loadResults(runDir);
+	const ownResults = loadResults(runDir);
 	const g = decision.shipGate;
 	let crossRun: string | undefined;
-	if (opts.baselineRun && !results.some((r) => r.arm === g.baseline)) {
-		results.push(...loadResults(opts.baselineRun).filter((r) => r.arm === g.baseline));
+	let crossBaseResults: UnitResult[] = [];
+	if (opts.baselineRun && !ownResults.some((r) => r.arm === g.baseline)) {
+		crossBaseResults = loadResults(opts.baselineRun).filter((r) => r.arm === g.baseline);
 		crossRun = `the baseline arm ${g.baseline} was read from another run (${opts.baselineRun.split("/").filter(Boolean).at(-1)}): NOT a same-day comparison; provider drift between the runs is not controlled`;
 	}
+	const results = [...ownResults, ...crossBaseResults];
 	const z = zFor(decision.confidence);
 	const byArm = new Map<string, UnitResult[]>();
-	for (const r of results) {
-		const list = byArm.get(r.arm) ?? [];
-		list.push(r);
-		byArm.set(r.arm, list);
-	}
-	const { byArm: prepared, v2 } = prepareArms(runDir, results, decision, runInfo);
+	const { byArm: prepared, v2 } = prepareArms(runDir, ownResults, decision, runInfo);
 	for (const [a, us] of prepared) byArm.set(a, us);
+	if (crossBaseResults.length && opts.baselineRun) {
+		const baseInfo = existsSync(join(opts.baselineRun, "run.json")) ? readJson<Record<string, unknown>>(join(opts.baselineRun, "run.json")) : {};
+		const basePrepared = prepareArms(opts.baselineRun, crossBaseResults, decision, baseInfo);
+		for (const [a, us] of basePrepared.byArm) byArm.set(a, us);
+		if (basePrepared.v2.v4Notes?.length) v2.v4Notes = [...(v2.v4Notes ?? []), ...basePrepared.v2.v4Notes];
+		if (basePrepared.v2.timeoutNotes?.length) v2.timeoutNotes = [...(v2.timeoutNotes ?? []), ...basePrepared.v2.timeoutNotes];
+		if (basePrepared.v2.armFailures?.length) v2.armFailures = [...(v2.armFailures ?? []), ...basePrepared.v2.armFailures];
+		if (basePrepared.v2.armFailureNotes?.length) v2.armFailureNotes = [...(v2.armFailureNotes ?? []), ...basePrepared.v2.armFailureNotes];
+	}
 	if (g.summarization) {
 		const aux = (g.summarization.auxiliary ?? []).map((x) => x.kind);
 		v2.requests = new Map((byArm.get(g.treatment) ?? []).map((u) => [u.session, requestEvidence(join(runDir, "units", u.arm, u.session), aux)]));
@@ -2040,8 +2084,20 @@ export function summarizeRun(runDir: string, decision: DecisionFile, opts: Summa
 		version: decision.version ?? 1,
 		runPinnedDecisionSha256: (runInfo.decisionSha256 as string | undefined) ?? null,
 	};
-	// Review R6: the gate's verdict reads as a gate's only for a paid, clean, pinned run under its own decision.
-	const standing = gateStanding(runInfo, reading.decisionSha256);
+	// Review R6: the gate's verdict reads as a gate's only for a paid, clean, pinned, full-session run under its own decision.
+	let expectedSessions: string[] | undefined;
+	if (!Array.isArray(runInfo.profileSessions) && typeof runInfo.taskset === "string") {
+		const tsPath = join(BENCH_ROOT, runInfo.taskset);
+		const profilePath = typeof (runInfo.profile as { path?: unknown } | undefined)?.path === "string" ? join(BENCH_ROOT, (runInfo.profile as { path: string }).path) : undefined;
+		if (existsSync(tsPath) && profilePath && existsSync(profilePath)) {
+			try {
+				const ts = readJson<TaskSet>(tsPath);
+				const prof = readJson<{ sessions?: string }>(profilePath);
+				if (prof.sessions) expectedSessions = ts.subsets?.[prof.sessions] ?? prof.sessions.split(",").map((s) => s.trim());
+			} catch {}
+		}
+	}
+	const standing = gateStanding(runInfo, reading.decisionSha256, { expectedSessions });
 	const gate = decisions.find((x) => x.rule.startsWith("Ship gate"));
 	if (gate && standing.length) {
 		gate.detail.unshift(`not a gated run (review R6): ${standing.join("; ")}`, `the rules would read: ${gate.verdict}`);
@@ -2101,8 +2157,9 @@ export function summarizeRun(runDir: string, decision: DecisionFile, opts: Summa
 	if (opts.write === false) return { markdown, json };
 	writeFileSync(join(runDir, "summary.md"), `${markdown}\n`);
 	writeJson(join(runDir, "summary.json"), json);
-	// One flat line per probe, for the team's own analysis.
-	const lines = results.flatMap((u) => u.probes.map((p) => JSON.stringify(probeLine(u, p))));
+	// One flat line per probe (from prepared arms, matching summary.json), for analysis.
+	const preparedList = order.flatMap((a) => byArm.get(a) ?? []);
+	const lines = preparedList.flatMap((u) => u.probes.map((p) => JSON.stringify(probeLine(u, p))));
 	writeFileSync(join(runDir, "probes.jsonl"), lines.length ? `${lines.join("\n")}\n` : "");
 	return { markdown, json };
 }

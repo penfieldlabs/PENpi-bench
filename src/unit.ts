@@ -4,7 +4,7 @@
  * compaction target is reached, verified from events), probes (2 constraint tasks, 10 fact
  * questions). Writes units/<arm>/<session>/{events.jsonl,result.json,stderr.log,engine.log,...}.
  */
-import { chmodSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +27,7 @@ import { FailingCalls, modelCallProblems } from "./modelerrors.ts";
 import { EvidenceLedger } from "./evidence.ts";
 import type { FactKind, FactProbe, PlantStep, Session, TaskProbe } from "./taskgen.ts";
 import { placeTokenizers, type TokenizerPin } from "./tokenizer-check.ts";
-import { nowIso, sha256File, treeSha256, writeJson } from "./util.ts";
+import { nowIso, safeRemoveFileSync, safeWriteFileSync, sha256File, treeSha256, writeJson } from "./util.ts";
 import { checkoutChanges } from "./safegit.ts";
 
 export interface AgentBuild {
@@ -410,10 +410,14 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 	const role = ctx.models.roles[arm.modelRole];
 	if (!role) throw new Error(`arm ${arm.id}: model role ${arm.modelRole} missing in ${ctx.models.name}`);
 	const unitId = `${ctx.runName}.${arm.id}.${session.id}`;
-	const unitDir = join(ctx.runDir, "units", arm.id, session.id);
-	rmSync(unitDir, { recursive: true, force: true });
-	const scratch = join(ctx.options.scratchRoot, ctx.runName, `${arm.id}-${session.id}`);
-	rmSync(scratch, { recursive: true, force: true });
+	const rawUnitDir = join(ctx.runDir, "units", arm.id, session.id);
+	rmSync(rawUnitDir, { recursive: true, force: true });
+	mkdirSync(rawUnitDir, { recursive: true });
+	const unitDir = realpathSync(rawUnitDir);
+	const rawScratch = join(ctx.options.scratchRoot, ctx.runName, `${arm.id}-${session.id}`);
+	rmSync(rawScratch, { recursive: true, force: true });
+	mkdirSync(rawScratch, { recursive: true });
+	const scratch = realpathSync(rawScratch);
 	const repoDir = join(scratch, "repo");
 	const tmpDir = join(scratch, "tmp");
 	// Task set v3-twostep-r2: staged values (PlantStep.stage) live beside the repo, outside it and its git tree.
@@ -423,7 +427,7 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 	const homeDir = join(unitDir, "home");
 	const agentDir = join(unitDir, "agent");
 	const sessionsDir = join(unitDir, "sessions");
-	for (const d of [unitDir, tmpDir, homeDir, agentDir, sessionsDir]) mkdirSync(d, { recursive: true });
+	for (const d of [tmpDir, homeDir, agentDir, sessionsDir]) mkdirSync(d, { recursive: true });
 
 	const started = Date.now();
 	const invalid: string[] = [];
@@ -440,25 +444,10 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 
 	// ---- private agent dir: settings.json and models.json (keys stay $ENV references)
 	const settings = deepMerge(ctx.arms.common.settings, arm.settings);
-	// The session-file hole (0.8.0): the agent's tools may not reach the session folder, the agent folder, the engine
-	// log or these two files. Every bash command runs in the tool shell's inner sandbox (Pi's shellPath setting), and
-	// Pi's file tools go through the guard extension (src/isolation.ts). Real paths, as the sandbox shows them.
 	const engineLog = join(unitDir, "engine.log");
 	const toolShell = join(unitDir, "tool-shell.sh");
 	const toolGuard = join(unitDir, "tool-guard.generated.ts");
-	const proxyBridge = fileURLToPath(new URL("./proxy-bridge.ts", import.meta.url));
-	const realUnit = realpathSync(unitDir);
-	const hiddenFromTools = { dirs: [join(realUnit, "sessions"), join(realUnit, "agent")], files: [join(realUnit, "engine.log"), join(realUnit, "tool-shell.sh"), join(realUnit, "tool-guard.generated.ts"), proxyBridge] };
-	writeFileSync(toolGuard, toolGuardSource([...hiddenFromTools.dirs, ...hiddenFromTools.files]));
-	if (ctx.options.isolation === "bwrap") {
-		writeFileSync(toolShell, toolShellSource({ ...hiddenFromTools, unsetEnv: TOOL_UNSET_ENV }));
-		chmodSync(toolShell, 0o755);
-		settings.shellPath = toolShell;
-	}
-	writeJson(join(agentDir, "settings.json"), settings);
-	// The 0.9.0 gate: the arm's tokenizer files, placed where its engine reads them offline.
-	const tokenizers = ctx.options.tokenizers?.arms.includes(arm.id) ? ctx.options.tokenizers : undefined;
-	if (tokenizers) placeTokenizers(agentDir, tokenizers.from, tokenizers.pins);
+	const proxyBridge = realpathSync(fileURLToPath(new URL("./proxy-bridge.ts", import.meta.url)));
 	const placeholders: Record<string, string> = { BENCH_UNIT_ID: unitId };
 	for (const [k, v] of Object.entries(process.env)) if (k.startsWith("BENCH_") && v !== undefined) placeholders[k] = v;
 	// Billed cost: every request goes through this unit's recording proxy (proxy.ts, billing.ts).
@@ -476,7 +465,7 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		const pin = (ctx.models.piModelsJson.providers[role.provider] as { models?: Array<{ id: string; compat?: { openRouterRouting?: { order?: string[] } } }> } | undefined)?.models?.find((m) => m.id === role.model)?.compat?.openRouterRouting?.order?.[0];
 		const useUds = ctx.options.isolation === "bwrap";
 		if (useUds) {
-			proxySockDir = mkdtempSync(join(tmpdir(), "pb-px-"));
+			proxySockDir = realpathSync(mkdtempSync(join(tmpdir(), "pb-px-")));
 			hostSock = join(proxySockDir, "s");
 			sandboxSock = join(agentDir, "proxy.sock");
 		}
@@ -486,6 +475,23 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		});
 		placeholders.BENCH_OPENROUTER_URL = useUds ? `http://127.0.0.1:${SANDBOX_PROXY_PORT}` : proxy.url;
 	}
+	// The session-file hole: the agent's tools may not reach the session folder, the agent folder, the host proxy
+	// socket folder (even under a custom host TMPDIR), the engine log or these harness files. Every bash command runs
+	// in the tool shell's inner sandbox (Pi's shellPath setting), and Pi's file tools go through the guard extension.
+	const hiddenFromTools = {
+		dirs: [sessionsDir, agentDir, ...(proxySockDir ? [proxySockDir] : [])],
+		files: [engineLog, toolShell, toolGuard, proxyBridge],
+	};
+	writeFileSync(toolGuard, toolGuardSource([...hiddenFromTools.dirs, ...hiddenFromTools.files]));
+	if (ctx.options.isolation === "bwrap") {
+		writeFileSync(toolShell, toolShellSource({ ...hiddenFromTools, unsetEnv: TOOL_UNSET_ENV }));
+		chmodSync(toolShell, 0o755);
+		settings.shellPath = toolShell;
+	}
+	writeJson(join(agentDir, "settings.json"), settings);
+	// The arm's tokenizer files, placed where its engine reads them offline.
+	const tokenizers = ctx.options.tokenizers?.arms.includes(arm.id) ? ctx.options.tokenizers : undefined;
+	if (tokenizers) placeTokenizers(agentDir, tokenizers.from, tokenizers.pins);
 	writeJson(join(agentDir, "models.json"), fillPlaceholders(ctx.models.piModelsJson, placeholders));
 
 	// ---- engine (engine arms only; a stock arm never loads it)
@@ -559,8 +565,11 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 	];
 	// Isolation (src/isolation.ts): the unit's own folders read-write, the agent build and what it loads read-only, the
 	// run and scratch folders hidden. The engine log is bound as a file, so it must exist first.
-	// What every sandbox of the unit hides (the agent's and the task checker's): src/isolation.ts unitHide.
-	const hide = unitHide({ runDir: ctx.runDir, scratchRoot: ctx.options.scratchRoot, benchRoot: ctx.benchRoot, referenceRuns: ctx.referenceRuns });
+	// What every sandbox of the unit hides (the agent's and the task checker's): src/isolation.ts unitHide,
+	// plus the host proxy UDS directory when TMPDIR lies outside HIDDEN.
+	const hide = [...new Set([...unitHide({ runDir: ctx.runDir, scratchRoot: ctx.options.scratchRoot, benchRoot: ctx.benchRoot, referenceRuns: ctx.referenceRuns }), ...(proxySockDir ? [proxySockDir] : [])])].sort(
+		(a, b) => a.split("/").length - b.split("/").length || (a < b ? -1 : a > b ? 1 : 0),
+	);
 	let command = process.execPath;
 	let args = piArgs;
 	let isolation: { mode: "bwrap" | "none"; args?: string[] } = { mode: "none" };
@@ -649,7 +658,7 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		// The session-file hole (0.8.0): a step's full-output logs (Pi's pi-bash-*.log in TMPDIR) go when the step ends, so a later step
 		// cannot read an earlier one's raw output back.
 		const tempLogs = existsSync(tmpDir) ? readdirSync(tmpDir).filter((f) => /^pi-bash-[0-9a-f]+\.log$/.test(f)) : [];
-		for (const f of tempLogs) rmSync(join(tmpDir, f), { force: true });
+		for (const f of tempLogs) safeRemoveFileSync(tmpDir, f);
 		if (tempLogs.length) log({ t: Date.now(), bench: "temp-logs-removed", step: id, files: tempLogs.length });
 		const segments = ledger.note(id, evidenceFiles());
 		if (segments.length) log({ t: Date.now(), bench: "evidence", step: id, segments });
@@ -690,11 +699,9 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		// ---- plant
 		// A staged value is written just before its step and removed after it, whether or not the step used it.
 		const withStage = async (p: PlantStep, run: () => Promise<unknown>) => {
-			const file = p.stage ? join(stateDir, p.stage.file) : undefined;
-			if (file) writeFileSync(file, p.stage!.content);
+			if (p.stage) safeWriteFileSync(stateDir, p.stage.file, p.stage.content);
 			await run();
-			if (file && existsSync(file)) {
-				rmSync(file, { force: true });
+			if (p.stage && safeRemoveFileSync(stateDir, p.stage.file)) {
 				warnings.push(`step ${p.id}: its staged value was not used`);
 				log({ t: Date.now(), bench: "stage-unused", step: p.id });
 			}
@@ -728,7 +735,7 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		if (replant && !filler.stoppedBy) {
 			if (eventCount() < replant.afterEvents) invalid.push(`only ${eventCount()} ${result.filler.eventKind} before the replant (needs ${replant.afterEvents})`);
 			else {
-				for (const p of replant.files) writeFileSync(join(repoDir, p.path), p.content);
+				for (const p of replant.files) safeWriteFileSync(repoDir, p.path, p.content);
 				log({ t: Date.now(), bench: "replant-files-written", files: replant.files.map((p) => p.path), atEvents: eventCount(), afterFillerSteps: result.filler.stepsRun });
 				for (const p of replant.steps) await withStage(p, () => runStep("plant", p.id, "replant", p.prompt));
 				log({ t: Date.now(), bench: "replant-files-removed", files: removePlantFiles(repoDir, replant.files) });
@@ -823,7 +830,14 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		const closing = ledger.note("end", evidenceFiles());
 		if (closing.length) log({ t: Date.now(), bench: "evidence", step: "end", segments: closing });
 		// The session-file hole (0.8.0): attempts on hidden paths (recorded per probe; the unit stays valid) and leaks (the unit is invalid).
-		if (sessionPath && existsSync(sessionPath)) {
+		const isRegularFile = (p: string) => {
+			try {
+				return lstatSync(p).isFile();
+			} catch {
+				return false;
+			}
+		};
+		if (sessionPath && isRegularFile(sessionPath)) {
 			const facts = session.probes.filter((p) => p.type === "fact").map((p) => ({ id: p.id, expected: (p as FactProbe).expected }));
 			const real = (d: string) => (existsSync(d) ? realpathSync(d) : d);
 			const roots = { repo: real(repoDir), scratch: real(scratch), home: real(homeDir) };
