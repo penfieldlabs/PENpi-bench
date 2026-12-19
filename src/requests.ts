@@ -129,7 +129,7 @@ export function unmatchedRows(rows: Row[], entries: Entry[]): { rows: Row[]; err
 			if (completed(r) || isSummaryRow(r)) return;
 			const end = r.endedAt ?? r.startedAt;
 			if (t < r.startedAt - ERROR_MATCH_MS || t > end + ERROR_MATCH_MS) return;
-			const d = Math.min(Math.abs(r.startedAt - t), Math.abs(end - t));
+			const d = t >= r.startedAt && t <= end ? 0 : Math.min(Math.abs(r.startedAt - t), Math.abs(end - t));
 			if (d < bestDist) {
 				bestDist = d;
 				best = i;

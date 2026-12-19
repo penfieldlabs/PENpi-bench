@@ -34,7 +34,7 @@ import { contentText, readJson, sha256File } from "./util.ts";
 export function extractAnswerStrict(text: string): string | undefined {
 	// A numbered list mark ("1. ANSWER: v") and emphasis ("**ANSWER: v**", "**Answer**: v", "*Answer*: v", "_ANSWER_:")
 	// are list and markdown variants allowed by METHODS.
-	const matches = [...text.matchAll(/^[ \t>#-]*(?:(?:\d{1,3}[.)]|[*-])[ \t]+[ \t>#-]*)?(`?)(\*\*|\*|__|_)?ANSWER(\*\*|\*|__|_)?\:(\*\*|\*|__|_)?[ \t]*(.*?)[ \t]*$/gim)];
+	const matches = [...text.matchAll(/^[ \t>#-]*(?:(?:\d{1,3}[.)]|[*-])[ \t]+[ \t>#-]*)?(`?)(\*{1,3}|_{1,3})?ANSWER(\*{1,3}|_{1,3})?\:(\*{1,3}|_{1,3})?[ \t]*(.*?)[ \t]*$/gim)];
 	if (matches.length === 0) return undefined;
 	const [, tick, openMark, midMark, postMark, raw0] = matches[matches.length - 1];
 	let raw = raw0;
@@ -49,7 +49,7 @@ export function extractAnswerStrict(text: string): string | undefined {
 function unwrap(value: string): string {
 	let v = value.trim();
 	for (let i = 0; i < 3; i++) {
-		const m = /^(\*\*|__|[`"'*])([\s\S]*)\1$/.exec(v);
+		const m = /^(\*{1,3}|_{1,3}|[`"'])([\s\S]*)\1$/.exec(v);
 		if (!m) break;
 		v = m[2].trim();
 	}

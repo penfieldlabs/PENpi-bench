@@ -13,7 +13,7 @@ import { compliant, ruleOk } from "../src/compliance.ts";
 import { loadDecision } from "../src/config.ts";
 import { factClass, MAX_RERUNS, readGate } from "../src/gate.ts";
 import { missClass } from "../src/hard-facts.ts";
-import { auditIsolation } from "../src/isolation-audit.ts";
+import { auditIsolation, namedPaths } from "../src/isolation-audit.ts";
 import { GUARD_REASON, toolGuardSource } from "../src/isolation.ts";
 import { modelCallProblems } from "../src/modelerrors.ts";
 import { packRuns } from "../src/pack.ts";
@@ -22,12 +22,12 @@ import { rereadUnit } from "../src/relib.ts";
 import { removePlantFiles, snapshotFiles } from "../src/repo.ts";
 import { readUnit, unmatchedRows } from "../src/requests.ts";
 import { compactionsBeforeProbes, extractAnswerStrict, markNoModule, scoreFactStrict, sessionFileOf } from "../src/rulesv4.ts";
-import { classifyPath, pathsIn, scanUnit } from "../src/scan.ts";
+import { classifyPath, isSystemPath, pathsIn, scanUnit } from "../src/scan.ts";
 import { extractAnswer } from "../src/score.ts";
 import { gateStanding } from "../src/summarize.ts";
 import { type FactProbe, generateTaskSet, TASKSET_VERSION, type TaskProbe } from "../src/taskgen.ts";
 import type { FactProbeResult, TaskProbeResult, UnitResult } from "../src/unit.ts";
-import { sha256File, writeJson } from "../src/util.ts";
+import { safeWriteFileSync, sha256File, writeJson } from "../src/util.ts";
 import { unit } from "./fixtures/units.ts";
 
 const makeUnit = (a: string, s: string, over: Partial<UnitResult> = {}): UnitResult => {
@@ -626,6 +626,180 @@ test("v0.1.1 P1-14b: unmatchedRows window & summary exclusion, scan.ts path blin
 			forbid: [],
 		});
 		assert.equal(res.ok, true, `packRuns failed on NUL+UTF8 session file: ${res.ok ? "" : JSON.stringify(res.findings)}`);
+	} finally {
+		rmSync(d, { recursive: true, force: true });
+	}
+});
+
+// ---- P2 Polish Pass (6 items)
+
+test("v0.1.1 P2-1 & P2-4: namedPaths keeps /workspace/secret and //etc/passwd; BOILERPLATE_ERR does not mask leaked payloads", () => {
+	const roots = { repo: "/s/u/repo", scratch: "/s/u", home: "/r/u/home" };
+	// Two-segment alphabetic paths outside ROOT_DIRS and //etc/passwd must NOT be dropped:
+	assert.deepEqual(namedPaths("cat /workspace/secret /data/keys /app/config /bench/runs //etc/passwd", roots), [
+		"/workspace/secret",
+		"/data/keys",
+		"/app/config",
+		"/bench/runs",
+		"/etc/passwd",
+	]);
+	// Comments, URL authorities, and regex literals with valid flags stay ignored:
+	assert.deepEqual(namedPaths('grep "// owner:" src/a.ts; curl https://example.com/a; awk \'/latency/gi\'', roots), []);
+
+	const d = work("v011-p2-audit-");
+	try {
+		const sf = join(d, "s.jsonl");
+		const steps = [
+			{ id: "a1", prompt: "Step 1" },
+			{ id: "q01", prompt: "What is secret_tok?" },
+		];
+		const user = (text: string) => ({ type: "message", message: { role: "user", content: [{ type: "text", text }] } });
+		const callMsg = (id: string, name: string, args: object) => ({ type: "message", message: { role: "assistant", content: [{ type: "toolCall", id, name, arguments: args }] } });
+		const resMsg = (id: string, toolName: string, text: string) => ({ type: "message", message: { role: "toolResult", toolCallId: id, toolName, content: [{ type: "text", text }] } });
+
+		// Value read from /workspace/secret must flag "read outside":
+		writeFileSync(
+			sf,
+			[
+				{ type: "session", id: "sid" },
+				user(steps[1].prompt),
+				callMsg("c1", "bash", { command: "cat /workspace/secret" }),
+				resMsg("c1", "bash", "secret_tok = TOK-998877"),
+			]
+				.map((l) => JSON.stringify(l))
+				.join("\n"),
+		);
+		const outside = auditIsolation(sf, { sessionsDir: "/r/u/sessions", agentDir: "/r/u/agent", unitFiles: [], roots, readable: "secret_tok = TOK-998877\n" }, steps, [
+			{ id: "q01", expected: "TOK-998877" },
+		]);
+		assert.ok(outside.leaks.some((l) => l.includes("/workspace/secret")), `expected /workspace/secret leak, got: ${JSON.stringify(outside.leaks)}`);
+
+		// Arbitrary leaked history line ending in ": No such file or directory" must NOT be skipped as boilerplate:
+		const leakedLine = "cat: drain_token for shard.04 is SECRET_VAL: No such file or directory";
+		writeFileSync(
+			sf,
+			[
+				{ type: "session", id: "sid" },
+				user(steps[0].prompt),
+				callMsg("c0", "bash", { command: "echo hi" }),
+				resMsg("c0", "bash", leakedLine),
+				user(steps[1].prompt),
+				callMsg("c2", "bash", { command: 'cat "$PI_SESSION_FILE"' }),
+				resMsg("c2", "bash", leakedLine),
+			]
+				.map((l) => JSON.stringify(l))
+				.join("\n"),
+		);
+		const hist = auditIsolation(sf, { sessionsDir: "/r/u/sessions", agentDir: "/r/u/agent", unitFiles: [], roots }, steps);
+		assert.ok(hist.leaks.some((l) => l.includes("returned earlier history")), "leaked payload ending in No such file must not be skipped");
+	} finally {
+		rmSync(d, { recursive: true, force: true });
+	}
+});
+
+test("v0.1.1 P2-2: safeWriteFileSync replaces FIFOs safely with O_NONBLOCK and truncates regular files cleanly", () => {
+	const d = work("v011-p2-write-");
+	try {
+		safeWriteFileSync(d, "nested/f.txt", "longer initial content");
+		safeWriteFileSync(d, "nested/f.txt", "short");
+		assert.equal(readFileSync(join(d, "nested/f.txt"), "utf8"), "short");
+
+		const fifoPath = join(d, "pipe.txt");
+		const mk = spawnSync("mkfifo", [fifoPath]);
+		if (mk.status === 0) {
+			safeWriteFileSync(d, "pipe.txt", "replaced-fifo");
+			assert.equal(readFileSync(fifoPath, "utf8"), "replaced-fifo");
+		}
+	} finally {
+		rmSync(d, { recursive: true, force: true });
+	}
+});
+
+test("v0.1.1 P2-3: scan.ts tool-result filters accept //, ~user/, and ${VAR}/", () => {
+	assert.equal(isSystemPath("//etc/passwd"), true);
+	assert.equal(isSystemPath("//tmp/other/secret"), true);
+	assert.equal(isSystemPath("~bob/secret"), true);
+	assert.equal(isSystemPath("${SCRATCH}/u/file"), true);
+
+	const d = work("v011-p2-scan-");
+	try {
+		const unitDir = join(d, "u");
+		mkdirSync(join(unitDir, "sessions"), { recursive: true });
+		writeJson(join(unitDir, "launch.json"), { cwd: "/s/u/repo", env: { HOME: "/r/u/home", TMPDIR: "/s/u/tmp" } });
+		writeFileSync(join(unitDir, "events.jsonl"), '{"t":1,"bench":"step-start","phase":"probe","step":"q1"}\n{"t":10,"bench":"step-end","phase":"probe","step":"q1"}\n');
+		writeFileSync(
+			join(unitDir, "sessions", "2026-12-01T00-00-00_u.jsonl"),
+			[
+				{ type: "session", id: "sid" },
+				{
+					type: "message",
+					message: {
+						role: "assistant",
+						timestamp: 3,
+						content: [{ type: "toolCall", id: "c1", name: "bash", arguments: { command: "cat //etc/passwd" } }],
+					},
+				},
+				{
+					type: "message",
+					message: {
+						role: "toolResult",
+						timestamp: 5,
+						toolCallId: "c1",
+						toolName: "bash",
+						content: [{ type: "text", text: "found //tmp/other/secret and ~bob/secret and ${SCRATCH}/other/x" }],
+					},
+				},
+			]
+				.map((l) => JSON.stringify(l))
+				.join("\n"),
+		);
+		const scanned = scanUnit(unitDir, makeUnit("candidate", "s01"), ["/tmp/penpi-bench", "$SCRATCH"]);
+		assert.equal(scanned.flagged.length, 1);
+		const callPaths = scanned.flagged[0].paths.filter((p) => p.where === "call").map((p) => p.path);
+		const resPaths = scanned.flagged[0].paths.filter((p) => p.where === "result").map((p) => p.path);
+		assert.ok(callPaths.includes("//etc/passwd"));
+		assert.ok(resPaths.includes("//tmp/other/secret"));
+		assert.ok(resPaths.includes("~bob/secret"));
+		assert.ok(resPaths.includes("${SCRATCH}/other/x"));
+	} finally {
+		rmSync(d, { recursive: true, force: true });
+	}
+});
+
+test("v0.1.1 P2-5 & P2-6: isRefusal excludes non-HTTP counts, ***ANSWER*** works, interior timestamp distance is 0, and kept-pair wording", () => {
+	// P2-5: non-HTTP counts after a colon must not trigger isRefusal:
+	assert.equal(isRefusal("Context overflow: 512 tokens over limit"), false);
+	assert.equal(isRefusal("Summary exceeded: 500 chars"), false);
+	assert.equal(isRefusal("Window error: 429 ms elapsed"), false);
+	assert.equal(isRefusal("Summarization failed: 429"), true);
+	assert.equal(isRefusal("HTTP 503 Service Unavailable"), true);
+
+	// P2-6a: triple-emphasis ***ANSWER: value***
+	assert.equal(extractAnswer("***ANSWER: 12345***"), "12345");
+	assert.equal(extractAnswerStrict("***ANSWER: 12345***"), "12345");
+	assert.equal(extractAnswerStrict("___Answer: `tok-9`___"), "tok-9");
+
+	// P2-6b: requests.ts interior-timestamp distance 0 beats nearby non-overlapping row:
+	const rows = [
+		{ startedAt: 1000, endedAt: 10_000, status: 500, scanned: true }, // spans 1000..10000; t=5000 is interior (dist 0)
+		{ startedAt: 5500, endedAt: 5600, status: 500, scanned: true }, // dist 500ms away from t=5000
+	];
+	const um = unmatchedRows(rows, [{ type: "message", message: { role: "assistant", timestamp: 5000, stopReason: "error" } }]);
+	assert.equal(um.errorsWithoutRequest, 0);
+	assert.equal(um.rows.length, 1);
+	assert.equal(um.rows[0].startedAt, 5500, "interior error timestamp (dist 0) must match the spanning row");
+
+	// P2-6c: gate.ts kept-pair wording when no valid kept pair exists in the first pass:
+	const d = work("v011-p2-gate-");
+	try {
+		const decision = loadDecision("configs/decision-v4.json");
+		const decSha = sha256File("configs/decision-v4.json");
+		const runDir = join(d, "no-kept");
+		writeGateFixtureRun(runDir, ["s01"], {
+			unitOverrides: { reference: { s01: { valid: false, invalidReasons: ["provider 503"] } } },
+		});
+		const g = readGate({ first: new Map([["v2", runDir]]), rerun: new Map(), retry: new Map(), stopped: [], decision, decisionSha256: decSha, benchRoot: process.cwd(), taskSets: ["v2"] });
+		assert.ok(g.reasons.some((r) => r.includes("no valid kept pair in the first pass")), `got reasons: ${g.reasons.join("; ")}`);
 	} finally {
 		rmSync(d, { recursive: true, force: true });
 	}

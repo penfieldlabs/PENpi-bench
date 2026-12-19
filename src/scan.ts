@@ -99,7 +99,11 @@ export function argumentText(args: unknown): string {
  * in a document does not, nor the relative paths a test run prints), and never the bare `/`.
  */
 export function isSystemPath(p: string): boolean {
-	return p.startsWith("~/") || /^\/(tmp|home|root|etc|usr|var|opt|proc|sys|srv|mnt|media|run|snap|bin|sbin|lib|lib64|boot|dev)(\/|$)/.test(p) || /^\$[A-Z][A-Z_]*(\/|$)/.test(p);
+	return (
+		/^~[A-Za-z0-9._-]*\//.test(p) ||
+		/^\/+(tmp|home|root|etc|usr|var|opt|proc|sys|srv|mnt|media|run|snap|bin|sbin|lib|lib64|boot|dev)(\/|$)/.test(p) ||
+		/^\$\{?[A-Z][A-Z_]*\}?(\/|$)/.test(p)
+	);
 }
 
 interface Span {
@@ -222,7 +226,7 @@ export function scanUnit(unitDir: string, u: UnitResult, benchRoots: string[]): 
 				if (!isRelParent && !isSystemPath(p)) continue;
 				const cls = classifyPath(p, roots, benchRoots);
 				// In tool output an "outside" path counts only under a shared data folder (or a parent-traversal path), not a system path in an error message (`/bin/bash`).
-				if (cls === "outside" && !isRelParent && !/^(~\/|\$HOMEDIR(\/|$)|\/(tmp|home|root|srv|mnt|media|opt|var\/tmp)(\/|$))/.test(p)) continue;
+				if (cls === "outside" && !isRelParent && !/^(~[A-Za-z0-9._-]*\/|\$\{?HOMEDIR\}?(\/|$)|\/+(tmp|home|root|srv|mnt|media|opt|var\/tmp)(\/|$))/.test(p)) continue;
 				if (cls) hits.push({ path: p, class: cls, where: "result", tool: toolOf.get(m.toolCallId ?? "") ?? m.toolName });
 			}
 		}

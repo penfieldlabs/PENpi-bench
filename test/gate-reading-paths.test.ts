@@ -75,7 +75,7 @@ test("gate reading: thrash that can't be measured (no valid candidate unit in a 
 	const bad = (["candidate", "reference"] as const).flatMap((arm) => ["s01", "s02"].map((session): FixtureUnit => ({ arm, session, valid: false })));
 	const g = read(firstPass({ "v3-hard": bad }).first);
 	assert.equal(g.verdict, "REPEAT RUN");
-	assert.ok(g.reasons.includes("ship gate, v3-hard: thrash not measurable (no valid candidate unit in the first pass)"), g.reasons.join(" | "));
+	assert.ok(g.reasons.includes("ship gate, v3-hard: thrash not measurable (no valid kept pair in the first pass)"), g.reasons.join(" | "));
 	const ship = g.ship.find((s) => s.taskset === "v3-hard")!;
 	assert.ok(Number.isNaN(ship.retrievedPerFactProbe));
 	// Unmeasured thrash adds no FAIL of its own.

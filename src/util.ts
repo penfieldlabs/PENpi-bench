@@ -3,7 +3,7 @@
  * size-capping used when writing event logs.
  */
 import { createHash } from "node:crypto";
-import { closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, constants as fsConstants, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** cyrb128: string -> four 32-bit seeds. */
@@ -301,8 +301,10 @@ export function safeWriteFileSync(root: string, relPath: string, content: string
 		if (st.isSymbolicLink() || !st.isFile()) rmSync(target, { recursive: true, force: true });
 	} catch {}
 	const data = typeof content === "string" ? Buffer.from(content, "utf8") : content;
-	const fd = openSync(target, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC | fsConstants.O_NOFOLLOW, 0o644);
+	const fd = openSync(target, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK, 0o644);
 	try {
+		if (!fstatSync(fd).isFile()) throw new Error(`safeWriteFileSync: target is not a regular file: ${relPath}`);
+		ftruncateSync(fd, 0);
 		let off = 0;
 		while (off < data.length) {
 			off += writeSync(fd, data, off, data.length - off);

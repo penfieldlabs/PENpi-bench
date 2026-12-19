@@ -85,7 +85,7 @@ export interface ContextFailure {
 /** Rule B: a 429, a 5xx, an upstream or idle timeout, or no response. */
 export function isRefusal(error: string): boolean {
 	const e = error.toLowerCase();
-	if (/(?:^|:\s*|\b(?:http|status(?: ?code)?|error)\s*[:=]?\s*)(429|5\d\d)\b|"code"\s*:\s*"?(429|5\d\d)"?\b/.test(e)) return true;
+	if (/(?:^|:\s*|\b(?:http|status(?: ?code)?|error)\s*[:=]?\s*)(429|5\d\d)\b(?![ \t]*(?:tokens?|chars?|bytes?|lines?|entries|items?|steps?|files?|ms|s|sec|seconds?)\b)|"code"\s*:\s*"?(429|5\d\d)"?\b/.test(e)) return true;
 	if (/rate.?limit|too many requests|overloaded|service unavailable|bad gateway|gateway timeout|internal server error/.test(e)) return true;
 	if (/\b(upstream|idle)\b.*\btime(d)?[ -]?out\b|\btime(d)?[ -]?out\b.*\b(upstream|idle)\b|request timed out|timeout waiting/.test(e)) return true;
 	// OpenRouter's bare "Provider returned error": the upstream failed with no status and no response (no content, no usage).

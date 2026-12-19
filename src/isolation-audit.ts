@@ -131,7 +131,8 @@ const envLines = (env: Record<string, string> | undefined): Set<string> | undefi
 	env ? new Set(Object.entries(env).flatMap(([k, v]) => [`${k}=${v}`.trim(), v.trim()])) : undefined;
 
 const PI_TOOL_FOOTER = /^Command exited with code \d+$/;
-const BOILERPLATE_ERR = /^(?:.*:\s*(?:Permission denied|No such file or directory|Operation not permitted|Is a directory|Not a directory|Cannot open|cannot access\b.*|command not found)|(?:bash|sh|cat|ls|find|grep|rg|head|tail|sed|awk):\s+.*(?:No such file or directory|Permission denied|cannot open|cannot access|not found))$/i;
+const BOILERPLATE_ERR =
+	/^(?:(?:\/bin\/)?(?:bash|sh|dash|zsh|cat|ls|find|grep|rg|head|tail|sed|awk|stat|file|wc|env|printenv|xargs|tr):\s*(?:line \d+:\s*)?(?:cannot (?:access|open)\s+)?(?:'[^'\s]{0,120}'|"[^"\s]{0,120}"|[^\s:]{0,120}):\s*(?:Permission denied|No such file or directory|Operation not permitted|Is a directory|Not a directory|command not found)|(?:Permission denied|No such file or directory|Operation not permitted|Is a directory|Not a directory))$/i;
 
 /** The first line of `result` that came back from the session's earlier history, is not in the command itself, is in
  * no file the tools may read, and, for a read of the environment, is not in the unit's own environment. */
@@ -150,17 +151,21 @@ const ROOT_DIRS = new Set(["bin", "boot", "dev", "etc", "home", "lib", "lib64", 
 const within = (p: string, root: string) => p === root || p.startsWith(`${root}/`);
 
 /** The paths a command or a tool's arguments name, resolved from the repository: absolute ones, ~ and $HOME, and
- * relative ones that start with . or .. (skips comment prefixes like `//` and regex literals like `/pattern/`). */
-function namedPaths(args: string, roots: NonNullable<AuditPaths["roots"]>): string[] {
+ * relative ones that start with . or .. (skips comment prefixes like `//`, URL authorities like `https://...`, and
+ * regex literals like `/pattern/` or `/pattern/gi`). */
+export function namedPaths(args: string, roots: NonNullable<AuditPaths["roots"]>): string[] {
 	const rootTops = new Set([roots.repo, roots.scratch, roots.home].map((r) => r.split("/").filter(Boolean)[0]).filter((x): x is string => !!x));
 	const out: string[] = [];
-	for (const m of args.matchAll(/(?:^|[\s"'=(:,\[])((?:\/|~|\$HOME|\$\{HOME\}|\.\.?(?:\/|(?=[\s"',)\]]|$)))[^\s"'`;|&<>(),\]]*)/g)) {
+	const cleaned = args.replace(/\bfile:\/\/(\/)/gi, " $1");
+	for (const m of cleaned.matchAll(/(?:^|[\s"'=(:,\[])((?:\/|~|\$HOME|\$\{HOME\}|\.\.?(?:\/|(?=[\s"',)\]]|$)))[^\s"'`;|&<>(),\]]*)/g)) {
 		let p = m[1];
-		if (p.startsWith("//")) continue;
+		const start = (m.index ?? 0) + m[0].length - p.length;
+		if (p === "//") continue;
+		if (p.startsWith("//") && start > 0 && cleaned[start - 1] === ":") continue;
 		if (p.startsWith("/")) {
 			if (/[\\^$+?{}|]/.test(p)) continue;
-			const rx = /^\/([^/]+)\/[a-z]*$/i.exec(p);
-			if (rx && !ROOT_DIRS.has(rx[1]) && !rootTops.has(rx[1])) continue;
+			const rx = /^\/([^/]+)\/([dgimsuvy]*)$/.exec(p);
+			if (rx && !/(.).*\1/.test(rx[2]) && !ROOT_DIRS.has(rx[1]) && !rootTops.has(rx[1])) continue;
 		}
 		if (/^(?:~|\$HOME|\$\{HOME\})/.test(p)) p = roots.home + p.replace(/^(?:~|\$HOME|\$\{HOME\})/, "");
 		else if (!p.startsWith("/")) p = `${roots.repo}/${p}`;

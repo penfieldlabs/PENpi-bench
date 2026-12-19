@@ -23,7 +23,7 @@ export interface FactScore {
 function unwrap(value: string): string {
 	let v = value.trim();
 	for (let i = 0; i < 3; i++) {
-		const m = /^(\*\*|__|[`"'*])([\s\S]*)\1$/.exec(v);
+		const m = /^(\*{1,3}|_{1,3}|[`"'])([\s\S]*)\1$/.exec(v);
 		if (!m) break;
 		v = m[2].trim();
 	}
@@ -31,7 +31,7 @@ function unwrap(value: string): string {
 }
 
 export function extractAnswer(text: string): string | undefined {
-	const matches = [...text.matchAll(/^[ \t>#-]*(?:[*-][ \t]+)?(`?)(\*\*|\*|__|_)?ANSWER(\*\*|\*|__|_)?\:?(\*\*|\*|__|_)?[ \t]*(.*?)[ \t]*$/gim)];
+	const matches = [...text.matchAll(/^[ \t>#-]*(?:[*-][ \t]+)?(`?)(\*{1,3}|_{1,3})?ANSWER(\*{1,3}|_{1,3})?\:?(\*{1,3}|_{1,3})?[ \t]*(.*?)[ \t]*$/gim)];
 	if (matches.length === 0) return undefined;
 	const [, tick, openMark, midMark, postMark, raw0] = matches[matches.length - 1];
 	let raw = raw0;

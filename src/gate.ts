@@ -783,7 +783,7 @@ export function readGate(opts: {
 	for (const a of arms) if (testability[a].trips) repeats.push(`the testability line: ${a} answered ${testability[a].noCall} of its ${testability[a].of} retrieval facts exactly with no context tool call (more than ${TESTABILITY_MAX}): the run may not test the engine`);
 	if (countLine.trips) repeats.push(`the count line: ${candidateArm} ${countC} first-pass misses against ${baselineArm} ${countR} (${COUNT_LINE} or more above)`);
 	if (drift.trips && drift.reproduced) repeats.push(`REFERENCE DRIFT: ${drift.factMisses} baseline misses on v2's facts, ${drift.t1NotCompliant} v2 t1 tasks not compliant, and a baseline miss reproduces on its rerun`);
-	for (const s of ship) if (Number.isNaN(s.retrievedPerFactProbe) || Number.isNaN(s.retrievalCutsPerProbe)) repeats.push(`ship gate, ${s.taskset}: thrash not measurable (no valid candidate unit in the first pass)`);
+	for (const s of ship) if (Number.isNaN(s.retrievedPerFactProbe) || Number.isNaN(s.retrievalCutsPerProbe)) repeats.push(`ship gate, ${s.taskset}: thrash not measurable (no valid kept pair in the first pass)`);
 	for (const x of unfinished) repeats.push(`not finished: ${x}`);
 	for (const x of standingProblems) repeats.push(`gate standing: ${x}`);
 	const unreadCandidate = notRead.filter((t) => t.candidateMisses.length > 0 || t.state === "candidate invalid");
