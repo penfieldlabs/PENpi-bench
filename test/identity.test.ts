@@ -35,7 +35,7 @@ test("treeSha256 identifies the whole extension tree: any imported module change
 
 test("checkoutChanges: a clean checkout, a modified tracked file, an untracked file, and no git checkout", () => {
 	const dir = mkdtempSync(join(tmpdir(), "bench-checkout-"));
-	const git = (...args: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { stdio: "ignore" });
+	const git = (...args: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { stdio: "ignore" });
 	try {
 		assert.equal(checkoutChanges(dir), null);
 		git("init", "-q");

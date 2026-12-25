@@ -62,6 +62,21 @@ export function keepFields(data: Record<string, unknown>): GenerationRecord {
 /** Looks one generation up; undefined while OpenRouter has no record yet (they appear a few seconds late). */
 export type FetchGeneration = (id: string) => Promise<GenerationRecord | undefined>;
 
+/** Reads cumulative key spend (USD) from OpenRouter's /key endpoint; returns undefined on failure or non-numeric response. */
+export async function fetchKeyUsage(base: string, apiKey: string): Promise<number | undefined> {
+	try {
+		const res = await fetch(`${base.replace(/\/$/, "")}/key`, {
+			headers: { authorization: `Bearer ${apiKey}` },
+			signal: AbortSignal.timeout(15_000),
+		});
+		if (!res.ok) return undefined;
+		const body = (await res.json()) as { data?: { usage?: unknown } };
+		return typeof body.data?.usage === "number" && Number.isFinite(body.data.usage) ? body.data.usage : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /** Generation lookup against `base` (the models file's billing upstream: OpenRouter, or the mock in mock mode). */
 export function openRouterGenerations(apiKey: string, base: string): FetchGeneration {
 	return async (id) => {
@@ -205,6 +220,7 @@ export function buildBilling(
 	const refused = records.flatMap((r) => (r.refused ? [{ startedAt: r.startedAt, path: r.path, why: r.refused }] : []));
 	const rows: BilledRequest[] = records.filter((r) => !r.refused).map((r) => {
 		const g = r.generationId ? lookup.found.get(r.generationId) : undefined;
+		const validCost = typeof g?.total_cost === "number" && Number.isFinite(g.total_cost) && g.total_cost >= 0 ? g.total_cost : undefined;
 		return {
 			startedAt: r.startedAt,
 			endedAt: r.endedAt,
@@ -214,7 +230,7 @@ export function buildBilling(
 			...(r.scanned ? { scanned: true, markers: r.markers ?? [] } : {}),
 			...(r.clientAborted ? { clientAborted: true } : {}),
 			provider: g?.provider_name,
-			billedUsd: g?.total_cost,
+			billedUsd: validCost,
 			nativePrompt: g?.native_tokens_prompt,
 			nativeCompletion: g?.native_tokens_completion,
 			nativeReasoning: g?.native_tokens_reasoning,
@@ -245,15 +261,24 @@ export function buildBilling(
 		tokens.output += n(r.nativeCompletion) - n(r.nativeReasoning);
 		tokens.reasoning += n(r.nativeReasoning);
 	}
+	const missingCostIds = rows
+		.filter((r) => r.generationId && r.billedUsd === undefined)
+		.map((r) => r.generationId!);
+	const missing = [...new Set([...lookup.missing, ...missingCostIds])];
+	const foundCount = rows.filter((r) => r.billedUsd !== undefined).length;
+	// Any non-aborted 2xx (or status-less) upstream request without a generation ID leaves billing unresolved.
+	const unattributedOkCount = rows.filter(
+		(r) => !r.generationId && !r.clientAborted && (r.status === undefined || (r.status >= 200 && r.status < 300)),
+	).length;
 	return {
 		source: "openrouter-generation",
 		requests: rows.length,
 		withGenerationId: withId,
-		found: rows.filter((r) => r.billedUsd !== undefined).length,
-		missing: lookup.missing,
+		found: foundCount,
+		missing,
 		lookupErrors: lookup.errors,
 		billedUsd: billed,
-		complete: lookup.missing.length === 0,
+		complete: missing.length === 0 && foundCount === withId && unattributedOkCount === 0,
 		providers,
 		expectedProvider,
 		offPin: expectedProvider ? rows.filter((r) => r.provider && r.provider !== expectedProvider).map((r) => r.generationId!) : [],

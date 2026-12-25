@@ -28,7 +28,7 @@
  * Binds come after the tmpfs mounts, so a unit's own folders reappear inside the hidden ones.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { sha256 } from "./util.ts";
@@ -46,6 +46,14 @@ export interface UnitMounts {
 	ro: string[];
 	/** Explicit `[hostPath, sandboxPath]` read-write bind mounts (e.g. a short host Unix socket mapped into `agentDir`). */
 	bindPairs?: Array<[string, string]>;
+	/** Explicit `[hostPath, sandboxPath]` read-only bind mounts (e.g. masking a worktree `.git` file with `/dev/null`). */
+	roBindPairs?: Array<[string, string]>;
+	/** Optional per-unit host-backed directory bound at `/tmp` (replaces unreachable `--tmpfs /tmp` so the host can clear it between phases). */
+	unitTmp?: string;
+	/** Optional per-unit host-backed directory bound at `/var/tmp` (replaces unreachable `--tmpfs /var/tmp`). */
+	unitVarTmp?: string;
+	/** Optional per-unit host-backed directory bound at `/dev/shm` after `--dev /dev` (replaces ephemeral devtmpfs shm so the host can clear it between phases). */
+	unitShm?: string;
 	/** Further folders to hide (the run folder and the scratch folder, wherever they are). */
 	hide: string[];
 	/** The agent's working directory (its repository). */
@@ -149,12 +157,91 @@ export function runHide(): string[] {
 	return [...runTrees];
 }
 
+/** Relative ancestor paths inside `mountRoot` (e.g. `/tmp`) that bwrap uses as mountpoints for `paths` and must stay intact when clearing `mountRoot` from the host. */
+export function protectedMountAncestors(mountRoot: string, paths: string[]): Set<string> {
+	const prefix = mountRoot.endsWith("/") ? mountRoot : `${mountRoot}/`;
+	const out = new Set<string>();
+	for (const p of paths) {
+		if (!p.startsWith(prefix)) continue;
+		const rel = p.slice(prefix.length);
+		const parts = rel.split("/").filter(Boolean);
+		let cur = "";
+		for (const part of parts) {
+			cur = cur ? `${cur}/${part}` : part;
+			out.add(cur);
+		}
+	}
+	return out;
+}
+
+/**
+ * Remove all files, symlinks, and non-protected subdirectories inside `dir` while leaving `dir` itself
+ * (and any protected mountpoint ancestor directories in `preserve`) intact so active bwrap bind mounts stay live.
+ */
+export function clearDirContents(dir: string, preserve?: Set<string>): string[] {
+	if (!existsSync(dir)) return [];
+	const removed: string[] = [];
+	const removeEntry = (full: string) => {
+		try {
+			rmSync(full, { recursive: true, force: true });
+		} catch {
+			try {
+				chmodSync(full, 0o700);
+				rmSync(full, { recursive: true, force: true });
+			} catch {
+				// best-effort cleanup
+			}
+		}
+	};
+	const walk = (curDir: string, relBase: string) => {
+		let names: string[];
+		try {
+			names = readdirSync(curDir);
+		} catch {
+			return;
+		}
+		for (const name of names) {
+			const rel = relBase ? `${relBase}/${name}` : name;
+			const full = join(curDir, name);
+			let st: ReturnType<typeof lstatSync>;
+			try {
+				st = lstatSync(full);
+			} catch {
+				continue;
+			}
+			if (st.isDirectory() && preserve?.has(rel)) {
+				walk(full, rel);
+				continue;
+			}
+			removeEntry(full);
+			removed.push(rel);
+		}
+	};
+	walk(dir, "");
+	return removed.sort();
+}
+
 /** The bwrap arguments for one unit, before the command. */
 export function bwrapArgs(m: UnitMounts): string[] {
-	for (const p of [...m.rw, ...m.ro, ...(m.bindPairs ?? []).flat(), ...m.hide, m.cwd])
+	for (const p of [
+		...m.rw,
+		...m.ro,
+		...(m.bindPairs ?? []).flat(),
+		...(m.roBindPairs ?? []).flat(),
+		...(m.unitTmp ? [m.unitTmp] : []),
+		...(m.unitVarTmp ? [m.unitVarTmp] : []),
+		...(m.unitShm ? [m.unitShm] : []),
+		...m.hide,
+		m.cwd,
+	])
 		if (!isAbsolute(p) && !/^<[^>]+>$/.test(p)) throw new Error(`isolation: not an absolute path: ${p}`);
 	const args = ["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"];
-	for (const p of [...new Set([...HIDDEN, ...m.hide])]) args.push("--tmpfs", p);
+	if (m.unitShm) args.push("--bind", m.unitShm, "/dev/shm");
+	for (const p of [...new Set([...HIDDEN, ...m.hide])]) {
+		if (p === "/tmp" && m.unitTmp) args.push("--bind", m.unitTmp, "/tmp");
+		else if (p === "/var/tmp" && m.unitVarTmp) args.push("--bind", m.unitVarTmp, "/var/tmp");
+		else args.push("--tmpfs", p);
+	}
 	for (const p of m.ro) args.push("--ro-bind", p, p);
 	// Re-apply m.hide entries that are strict subtrees under an m.ro prefix so a broad read-only bind can never
 	// unhide a hidden subtree (while still allowing an explicit exact `ro` target such as safeGit's repo root).
@@ -163,6 +250,7 @@ export function bwrapArgs(m: UnitMounts): string[] {
 	}
 	for (const p of m.rw) args.push("--bind", p, p);
 	for (const [src, dst] of m.bindPairs ?? []) args.push("--bind", src, dst);
+	for (const [src, dst] of m.roBindPairs ?? []) args.push("--ro-bind", src, dst);
 	for (const p of hiddenFiles) if (fileInSight(p, m)) args.push("--ro-bind", "/dev/null", p);
 	if (m.env) {
 		args.push("--clearenv");
@@ -264,12 +352,30 @@ function real(p) {
 	}
 	return null;
 }
+const PATH_KEYS = new Set(["path", "paths", "file_path", "filePath", "file", "files", "dir", "directory", "cwd", "root", "target", "source", "dest", "destination"]);
+function collectPaths(val, out, seen, inPathKey) {
+	if (typeof val === "string") {
+		if (inPathKey && val.length > 0) out.push(val);
+		return;
+	}
+	if (!val || typeof val !== "object") return;
+	if (seen.has(val)) return;
+	seen.add(val);
+	if (Array.isArray(val)) {
+		for (const item of val) collectPaths(item, out, seen, inPathKey);
+		return;
+	}
+	for (const [k, v] of Object.entries(val)) {
+		collectPaths(v, out, seen, inPathKey || PATH_KEYS.has(k));
+	}
+}
 export default function (pi) {
 	pi.on("tool_call", (event, ctx) => {
 		const name = String(event.toolName ?? "");
 		if (name === "bash" || name.startsWith("context_")) return undefined;
 		const input = event.input ?? {};
-		const paths = [input.path, input.file_path, input.filePath, ...(Array.isArray(input.paths) ? input.paths : [])].filter((x) => typeof x === "string");
+		const paths = [];
+		collectPaths(input, paths, new WeakSet(), false);
 		if (paths.length === 0 && (name === "grep" || name === "find" || name === "ls")) paths.push(".");
 		const home = process.env.HOME ?? "";
 		for (const p of paths) {
@@ -289,6 +395,9 @@ export function bwrapTemplate(): string[] {
 		rw: ["<repo>", "<tmp>", "<home>", "<agent-dir>", "<sessions>", "<engine.log>"],
 		ro: ["<agent build>", "<engine file>", "<engine wrapper>", "<tool shell>", "<tool guard>", "<proxy bridge>"],
 		bindPairs: [["<host proxy socket>", "<agent-proxy-sock>"]],
+		unitTmp: "<unit-tmp>",
+		unitVarTmp: "<unit-var-tmp>",
+		unitShm: "<unit-shm>",
 		hide: ["<folder holding the run>", "<run dir>", "<scratch root>", "<bench checkout>", "<reference runs>"],
 		cwd: "<repo>",
 		env: { "<allowlisted variable>": "<value>" },

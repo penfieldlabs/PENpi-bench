@@ -1,6 +1,6 @@
 /** Unit isolation with bubblewrap (review finding B2, src/isolation.ts). Run: node --test test/ */
 import assert from "node:assert/strict";
-import { execFile, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { BWRAP, bwrapArgs, bwrapTemplate, checkIsolation, HIDDEN, nodeRuntime, TOOL_UNSET_ENV, toolShellArgs, unitHide } from "../src/isolation.ts";
+import { BWRAP, bwrapArgs, bwrapTemplate, checkIsolation, clearDirContents, HIDDEN, nodeRuntime, protectedMountAncestors, TOOL_UNSET_ENV, toolShellArgs, unitHide } from "../src/isolation.ts";
 import { startRecordingProxy } from "../src/proxy.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -180,5 +180,117 @@ test("nodeRuntime never binds broad /home/<user> or ~/.local prefixes and bwrapA
 		assert.ok(exactArgs.lastIndexOf("--ro-bind") > exactArgs.lastIndexOf("--tmpfs"));
 	} finally {
 		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("host-backed unit /tmp, /var/tmp, /dev/shm, and $TMPDIR clear cleanly mid-process while keeping host /tmp hidden and repo live", { skip }, async () => {
+	const scratchRoot = mkdtempSync(join(tmpdir(), "iso-tmpwipe-scratch-"));
+	const hostLeak = join("/tmp", `iso-host-leak-${process.pid}-${Date.now()}.txt`);
+	try {
+		writeFileSync(hostLeak, "HOST_TMP_SECRET\n");
+		const unitScratch = join(scratchRoot, "r1", "stock-s01");
+		const repo = join(unitScratch, "repo");
+		const tmpDir = join(unitScratch, "tmp");
+		const unitTmp = join(unitScratch, "unit-tmp");
+		const unitVarTmp = join(unitScratch, "unit-var-tmp");
+		const unitShm = join(unitScratch, "unit-shm");
+		for (const d of [repo, tmpDir, unitTmp, unitVarTmp, unitShm]) mkdirSync(d, { recursive: true });
+		writeFileSync(join(repo, "sentinel.txt"), "REPO_ALIVE\n");
+
+		const hide = [scratchRoot];
+		const rw = [repo, tmpDir];
+		const ro = [...nodeRuntime()];
+		const preserveTmp = protectedMountAncestors("/tmp", [...hide, ...ro, ...rw]);
+		const preserveVarTmp = protectedMountAncestors("/var/tmp", [...hide, ...ro, ...rw]);
+		const sandbox = bwrapArgs({
+			rw,
+			ro,
+			unitTmp,
+			unitVarTmp,
+			unitShm,
+			hide,
+			cwd: repo,
+			env: { PATH: process.env.PATH ?? "/usr/bin:/bin", TMPDIR: tmpDir },
+			net: false,
+		});
+
+		// Long-lived process inside bwrap: phase 1 writes files to /tmp, /var/tmp, /dev/shm, $TMPDIR and waits for "WIPE_DONE";
+		// phase 2 checks that all 4 files disappeared, host /tmp remains hidden, repo is still live, and /tmp is still writable.
+		const script = `
+			const fs = require("node:fs");
+			const readline = require("node:readline");
+			const paths = ["/tmp/audit.out", "/var/tmp/audit-var.out", "/dev/shm/audit-shm.out", process.env.TMPDIR + "/audit2.out"];
+			for (const p of paths) fs.writeFileSync(p, "PLANTED_SECRET\\n");
+			const hostVisibleBefore = fs.existsSync(${JSON.stringify(hostLeak)});
+			console.log(JSON.stringify({ phase: 1, allWritten: paths.every((p) => fs.existsSync(p)), hostVisibleBefore }));
+			const rl = readline.createInterface({ input: process.stdin });
+			rl.once("line", () => {
+				const stillExists = paths.filter((p) => fs.existsSync(p));
+				const hostVisibleAfter = fs.existsSync(${JSON.stringify(hostLeak)});
+				const repoText = fs.readFileSync(${JSON.stringify(join(repo, "sentinel.txt"))}, "utf8").trim();
+				fs.writeFileSync("/tmp/post-wipe.out", "OK\\n");
+				const writableAfter = fs.readFileSync("/tmp/post-wipe.out", "utf8").trim() === "OK";
+				console.log(JSON.stringify({ phase: 2, stillExists, hostVisibleAfter, repoText, writableAfter }));
+				rl.close();
+			});
+		`;
+
+		const child = spawn(BWRAP, [...sandbox, process.execPath, "-e", script], { stdio: ["pipe", "pipe", "pipe"] });
+		const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
+		let stderr = "";
+		child.stderr.on("data", (d) => (stderr += String(d)));
+		const lines: string[] = [];
+		let onLine: (() => void) | undefined;
+		let buf = "";
+		child.stdout.on("data", (d) => {
+			buf += String(d);
+			let nl: number;
+			while ((nl = buf.indexOf("\n")) >= 0) {
+				lines.push(buf.slice(0, nl));
+				buf = buf.slice(nl + 1);
+				onLine?.();
+			}
+		});
+		const waitLine = (n: number) =>
+			new Promise<string>((resolve, reject) => {
+				if (lines.length >= n) return resolve(lines[n - 1]);
+				const timer = setTimeout(() => reject(new Error(`timeout waiting for line ${n}; stderr=${stderr}`)), 15_000);
+				onLine = () => {
+					if (lines.length >= n) {
+						clearTimeout(timer);
+						onLine = undefined;
+						resolve(lines[n - 1]);
+					}
+				};
+			});
+
+		try {
+			const p1 = JSON.parse(await waitLine(1)) as { phase: number; allWritten: boolean; hostVisibleBefore: boolean };
+			assert.equal(p1.allWritten, true, "sandboxed process wrote to /tmp, /var/tmp, /dev/shm, and $TMPDIR");
+			assert.equal(p1.hostVisibleBefore, false, "host /tmp file must be hidden inside sandbox");
+
+			const removedTmp = clearDirContents(unitTmp, preserveTmp);
+			const removedVarTmp = clearDirContents(unitVarTmp, preserveVarTmp);
+			const removedShm = clearDirContents(unitShm);
+			const removedTmpDir = clearDirContents(tmpDir);
+			assert.deepEqual(removedTmp, ["audit.out"]);
+			assert.deepEqual(removedVarTmp, ["audit-var.out"]);
+			assert.deepEqual(removedShm, ["audit-shm.out"]);
+			assert.deepEqual(removedTmpDir, ["audit2.out"]);
+
+			child.stdin.end("WIPE_DONE\n");
+			const p2 = JSON.parse(await waitLine(2)) as { phase: number; stillExists: string[]; hostVisibleAfter: boolean; repoText: string; writableAfter: boolean };
+			await closed;
+
+			assert.deepEqual(p2.stillExists, [], "all 4 temp files must be gone in the live sandboxed process after clearDirContents");
+			assert.equal(p2.hostVisibleAfter, false, "host /tmp file remains hidden after clearDirContents");
+			assert.equal(p2.repoText, "REPO_ALIVE", "active repo bind mount under /tmp remains live after clearDirContents");
+			assert.equal(p2.writableAfter, true, "/tmp remains writable after clearDirContents");
+		} finally {
+			if (child.exitCode === null && !child.killed) child.kill("SIGKILL");
+		}
+	} finally {
+		rmSync(hostLeak, { force: true });
+		rmSync(scratchRoot, { recursive: true, force: true });
 	}
 });

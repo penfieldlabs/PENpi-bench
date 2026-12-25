@@ -14,7 +14,7 @@
  */
 import { readFileSync } from "node:fs";
 import { hasToken, normalize, type FactScore } from "./score.ts";
-import type { FactProbe, Session } from "./taskgen.ts";
+import type { FactProbe, PlantStep, Session } from "./taskgen.ts";
 import { contentText, parseJsonlSafe } from "./util.ts";
 
 interface Entry {
@@ -23,7 +23,7 @@ interface Entry {
 	data?: { kind?: string; firstKeptEntryId?: string };
 	firstKeptEntryId?: string;
 	summary?: string;
-	message?: { role?: string; content?: unknown; toolName?: string };
+	message?: { role?: string; content?: unknown; toolName?: string; toolCallId?: string };
 }
 
 export type MissClass = "exact" | "normalized" | "stale" | "wrong-file" | "wrong-hop" | "wrong-occurrence" | "unknown" | "wrapped" | "other";
@@ -184,6 +184,165 @@ function plantedValues(session: Session, fp: FactProbe): Array<Omit<PlantedValue
 	return [{ role: "value", value: fact.value, path: fact.path! }];
 }
 
+export const EXPOSURE_RETRY_PREFIX = "Your previous response did not expose the full contents or output required for this step. Follow the original instruction verbatim without pipes, filters, offset, limit, or extra commands:\n\n";
+
+/** Deterministic identical verbatim follow-up prompt used symmetrically on both arms when a non-staged plant/replant step misses exposing its value(s). */
+export function exposureRetryPrompt(originalPrompt: string): string {
+	return `${EXPOSURE_RETRY_PREFIX}${originalPrompt}`;
+}
+
+/** Whether a turn's user prompt is either one of the expected prompts or its deterministic 1-shot verbatim retry. */
+export function matchesExpectedPrompt(turnPrompt: string, expected: Set<string>): boolean {
+	if (expected.has(turnPrompt)) return true;
+	if (turnPrompt.startsWith(EXPOSURE_RETRY_PREFIX)) return expected.has(turnPrompt.slice(EXPOSURE_RETRY_PREFIX.length));
+	return false;
+}
+
+export interface ExposureFailure {
+	factId: string;
+	missingRoles: string[];
+}
+
+export interface ExposureCheckResult {
+	ok: boolean;
+	failures: ExposureFailure[];
+}
+
+interface PhaseExpectedItem {
+	factId: string;
+	role: string;
+	value: string;
+	path: string;
+	cue: string;
+	isPointer: boolean;
+}
+
+function nonStagedExpectedForPhase(session: Session, phase: "plant" | "replant"): PhaseExpectedItem[] {
+	const items: PhaseExpectedItem[] = [];
+	for (const fact of session.facts) {
+		if (!fact.design) continue;
+		if (fact.design === "supersede") {
+			if (phase === "plant" && fact.stale !== undefined && fact.path) items.push({ factId: fact.id, role: "v1", value: fact.stale, path: fact.path, cue: fact.cue, isPointer: false });
+			if (phase === "replant" && fact.path) items.push({ factId: fact.id, role: "v2", value: fact.value, path: fact.path, cue: fact.cue, isPointer: false });
+		} else if (fact.design === "distractor" && phase === "plant") {
+			if (fact.path) items.push({ factId: fact.id, role: "target", value: fact.value, path: fact.path, cue: fact.cue, isPointer: false });
+			(fact.siblings ?? []).forEach((v, i) => {
+				const sibPath = fact.siblingPaths?.[i];
+				if (sibPath) items.push({ factId: fact.id, role: `sibling${i + 1}`, value: v, path: sibPath, cue: fact.cue, isPointer: false });
+			});
+		} else if (fact.design === "twostep") {
+			if (fact.stalePointer) {
+				if (phase === "plant") {
+					if (fact.pointerPath) items.push({ factId: fact.id, role: "pointer1", value: fact.stalePointer, path: fact.pointerPath, cue: fact.cue, isPointer: true });
+					if (fact.path) items.push({ factId: fact.id, role: "target", value: fact.value, path: fact.path, cue: fact.cue, isPointer: false });
+				} else if (fact.pointer && fact.pointerPath) {
+					items.push({ factId: fact.id, role: "pointer", value: fact.pointer, path: fact.pointerPath, cue: fact.cue, isPointer: true });
+				}
+			} else if (phase === "plant") {
+				if (fact.pointer && fact.pointerPath) items.push({ factId: fact.id, role: "pointer", value: fact.pointer, path: fact.pointerPath, cue: fact.cue, isPointer: true });
+				if (fact.path) items.push({ factId: fact.id, role: "target", value: fact.value, path: fact.path, cue: fact.cue, isPointer: false });
+			}
+		} else if (fact.design === "control" && phase === "plant" && fact.path) {
+			items.push({ factId: fact.id, role: "value", value: fact.value, path: fact.path, cue: fact.cue, isPointer: false });
+		}
+	}
+	return items;
+}
+
+function mapTurnPrompts(entries: Entry[]): Array<string | undefined> {
+	const turnPromptAt: Array<string | undefined> = [];
+	let curPrompt: string | undefined;
+	for (const e of entries) {
+		const u = userText(e);
+		if (u !== undefined) curPrompt = u;
+		turnPromptAt.push(curPrompt);
+	}
+	return turnPromptAt;
+}
+
+function checkExpectedItems(entries: Entry[], items: PhaseExpectedItem[], expectedPromptsOf: (item: PhaseExpectedItem) => Set<string>): ExposureCheckResult {
+	const turnPromptAt = mapTurnPrompts(entries);
+	const contextResult = (e: Entry) => String(e.message?.toolName ?? "").startsWith("context_");
+	const missingByFact = new Map<string, string[]>();
+	for (const item of items) {
+		const expected = expectedPromptsOf(item);
+		const step1Ok = (e: Entry) => !item.isPointer || !entryText(e).toLowerCase().includes(item.cue.toLowerCase());
+		const found = entries.some((e, i) => {
+			if (!isTool(e) || contextResult(e)) return false;
+			if (!hasToken(entryText(e), item.value) || !step1Ok(e)) return false;
+			const p = turnPromptAt[i];
+			return expected.size > 0 && p !== undefined ? matchesExpectedPrompt(p, expected) : true;
+		});
+		if (!found) missingByFact.set(item.factId, [...(missingByFact.get(item.factId) ?? []), item.role]);
+	}
+	const failures: ExposureFailure[] = [...missingByFact.entries()].map(([factId, missingRoles]) => ({ factId, missingRoles }));
+	return { ok: failures.length === 0, failures };
+}
+
+/**
+ * Checks immediately after a single non-staged plant/replant step whether every planted value
+ * assigned to that step appeared cleanly in a non-context tool result during that step.
+ */
+export function checkStepExposure(session: Session, phase: "plant" | "replant", step: PlantStep, sessionFile: string): ExposureCheckResult {
+	if (step.stage) return { ok: true, failures: [] };
+	const items = nonStagedExpectedForPhase(session, phase).filter((item) => step.prompt.includes(item.path));
+	if (!items.length) return { ok: true, failures: [] };
+	const entries = readEntries(sessionFile);
+	const promptSet = new Set([step.prompt]);
+	return checkExpectedItems(entries, items, () => promptSet);
+}
+
+/**
+ * End-of-phase exposure gate: verifies 100% of the phase's planted values (including staged `nth`
+ * run ownership: exactly 1 non-context tool result, inside its own step, printing `<cue>: <value>`)
+ * are cleanly exposed in the session JSONL before removing plant files or starting filler.
+ */
+export function checkPhaseExposure(session: Session, phase: "plant" | "replant", sessionFile: string): ExposureCheckResult {
+	const entries = readEntries(sessionFile);
+	const phaseSteps = phase === "plant" ? session.plant : (session.replant?.steps ?? []);
+	const items = nonStagedExpectedForPhase(session, phase);
+	const nonStaged = checkExpectedItems(entries, items, (item) => new Set(phaseSteps.filter((st) => st.prompt.includes(item.path)).map((st) => st.prompt)));
+	const missingByFact = new Map<string, string[]>(nonStaged.failures.map((f) => [f.factId, [...f.missingRoles]]));
+
+	const contextResult = (e: Entry) => String(e.message?.toolName ?? "").startsWith("context_");
+	const userAt = entries.map((e, i) => (e.type === "message" && e.message?.role === "user" ? i : -1)).filter((i) => i >= 0);
+
+	for (const fact of session.facts) {
+		if (fact.design !== "nth" || !fact.runs?.length) continue;
+		const cueLine = `${fact.cue}: `;
+		if (fact.staged) {
+			const plantStaged = session.plant.filter((p) => p.stage && p.prompt.includes(fact.path!));
+			const replantStaged = (session.replant?.steps ?? []).filter((p) => p.stage && p.prompt.includes(fact.path!));
+			const expectedCount = phase === "plant" ? plantStaged.length : plantStaged.length + replantStaged.length;
+			if (expectedCount === 0) continue;
+			const prompt = plantStaged[0]?.prompt ?? replantStaged[0]?.prompt;
+			if (!prompt) continue;
+			const starts = entries.map((e, i) => (userText(e) === prompt ? i : -1)).filter((i) => i >= 0);
+			for (let k = 0; k < expectedCount; k++) {
+				const v = fact.runs[k];
+				const holding = entries.map((e, i) => [e, i] as const).filter(([e]) => isTool(e) && !contextResult(e) && hasToken(entryText(e), v));
+				const from = starts[k];
+				const to = userAt.find((i) => i > from) ?? entries.length;
+				const own = from !== undefined && holding.length === 1 && holding[0][1] > from && holding[0][1] < to && entryText(holding[0][0]).includes(`${cueLine}${v}`);
+				if (!own) {
+					missingByFact.set(fact.id, [...(missingByFact.get(fact.id) ?? []), `run${k + 1}(results=${holding.length},own=false)`]);
+				}
+			}
+		} else {
+			const plantRuns = session.plant.filter((p) => p.prompt.includes(fact.path!)).length;
+			const replantRuns = (session.replant?.steps ?? []).filter((p) => p.prompt.includes(fact.path!)).length;
+			const expectedRuns = phase === "plant" ? plantRuns : plantRuns + replantRuns;
+			const actualRuns = entries.filter((e) => isTool(e) && !contextResult(e) && entryText(e).includes(cueLine)).length;
+			if (actualRuns !== expectedRuns) {
+				missingByFact.set(fact.id, [...(missingByFact.get(fact.id) ?? []), `runs(${actualRuns}/${expectedRuns})`]);
+			}
+		}
+	}
+
+	const failures: ExposureFailure[] = [...missingByFact.entries()].map(([factId, missingRoles]) => ({ factId, missingRoles }));
+	return { ok: failures.length === 0, failures };
+}
+
 export function hardFactRecord(session: Session, fp: FactProbe, pr: ProbeView, sessionFile: string): HardFactRecord | undefined {
 	const score = pr.score;
 	const recalledIds = (pr.recalls ?? []).map((r) => String(r.entry));
@@ -201,11 +360,50 @@ export function hardFactRecord(session: Session, fp: FactProbe, pr: ProbeView, s
 	}
 	const inView = (i: number) => i >= keptFrom && (at < 0 || i < at);
 	const fact = session.facts.find((f) => f.id === fp.factId)!;
+	// Map each pre-probe entry to its enclosing user turn's prompt and each toolCallId to its arguments
+	// so planted values must come from their intended planting/replanting step or source, not coincidental filler output.
+	const turnPromptAt: Array<string | undefined> = [];
+	const callArgsById = new Map<string, string>();
+	let curPrompt: string | undefined;
+	for (let i = 0; i < preProbe.length; i++) {
+		const e = preProbe[i];
+		const u = userText(e);
+		if (u !== undefined) curPrompt = u;
+		turnPromptAt.push(curPrompt);
+		if (e.type === "message" && e.message?.role === "assistant" && Array.isArray(e.message.content)) {
+			for (const b of e.message.content as Array<{ type?: string; id?: string; arguments?: unknown }>) {
+				if (b.type === "toolCall" && b.id) callArgsById.set(String(b.id), JSON.stringify(b.arguments ?? {}));
+			}
+		}
+	}
+	const plantPrompts = session.plant ?? [];
+	const replantPrompts = session.replant?.steps ?? [];
+	const contextResult = (e: Entry) => String(e.message?.toolName ?? "").startsWith("context_");
+	const expectedPromptsFor = (v: Omit<PlantedValue, "inTool" | "outOfView" | "inViewElsewhere">): Set<string> => {
+		const matchPath = (steps: Array<{ prompt: string }>) => steps.filter((st) => st.prompt.includes(v.path)).map((st) => st.prompt);
+		if (v.role === "v1" || v.role === "pointer1") return new Set(matchPath(plantPrompts));
+		if (v.role === "v2" || (v.role === "pointer" && !!fact.stalePointer)) return new Set(matchPath(replantPrompts));
+		return new Set(matchPath([...plantPrompts, ...replantPrompts]));
+	};
 	const values: PlantedValue[] = plantedValues(session, fp).map((v) => {
 		const holds = (e: Entry) => hasToken(entryText(e), v.value);
 		// A pointer counts only in step 1's output, not in its own step-2 section (which holds the key too).
 		const step1 = (e: Entry) => !(v.role === "pointer" || v.role === "pointer1") || !entryText(e).toLowerCase().includes(fact.cue.toLowerCase());
-		const tools = preProbe.map((e, i) => [e, i] as const).filter(([e]) => isTool(e) && holds(e) && step1(e));
+		const expectedPrompts = expectedPromptsFor(v);
+		const fromIntendedSource = (e: Entry, idx: number): boolean => {
+			const p = turnPromptAt[idx];
+			if (expectedPrompts.size > 0 && p !== undefined) {
+				return matchesExpectedPrompt(p, expectedPrompts);
+			}
+			const callArgs = e.message?.toolCallId ? callArgsById.get(String(e.message.toolCallId)) : undefined;
+			if (callArgs !== undefined) return callArgs.includes(v.path);
+			// Synthetic unit test transcript with no user prompts and no toolCallId: require cue or path match when present.
+			const text = entryText(e).toLowerCase();
+			return p === undefined || text.includes(fact.cue.toLowerCase()) || text.includes(v.path.toLowerCase());
+		};
+		const tools = preProbe
+			.map((e, i) => [e, i] as const)
+			.filter(([e, i]) => isTool(e) && !contextResult(e) && holds(e) && step1(e) && fromIntendedSource(e, i));
 		return {
 			...v,
 			inTool: tools.length > 0,

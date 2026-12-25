@@ -30,9 +30,11 @@ import { execFileSync, execSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { materializeRepo, type PlantFile } from "./repo.ts";
+import { buildRepoFiles, materializeRepo, type PlantFile, renderReportSection } from "./repo.ts";
+import { hasToken } from "./score.ts";
 import {
 	ANSWER_LINE,
+	assertTaskProbeDisjointness,
 	buildSession,
 	type Fact,
 	type FactProbe,
@@ -57,7 +59,16 @@ export const IN_SAMPLE_SEEDS = [TASKSET_V3_TWOSTEP_SEED];
 /** The held-out set's seed: the first of e4-v3-twostep-h1, -h2, ... whose sessions pass the generator's design checks
  * (h1 fails one: s02 c4's key-only snippet shows the pointer). Chosen on those checks alone, before any run. */
 export const TASKSET_V3_TWOSTEP_HELDOUT_SEED = "e4-v3-twostep-h2";
+/** Scaled n=20 held-out r2 seed for PENpi-bench v0.2.0 (disjoint from all in-sample seeds). */
+export const TASKSET_V3_TWOSTEP_R2_0200_SEED = "v3-twostep-r2-0200-h1";
+/** Scaled n=20 held-out r3 seed for PENpi-bench v0.2.0 (strict full-read / verbatim-run exposure prompts, zero filler collisions). */
+export const TASKSET_V3_TWOSTEP_R3_0200_SEED = "v3-twostep-r3-0200-h1";
 export const TASKSET_V3_TWOSTEP_GENERATOR = "src/taskgen-twostep.ts";
+/** Pi's read/bash truncation safety ceilings asserted on every r3 planted file and script output. */
+export const R3_MAX_OUTPUT_LINES = 1500;
+export const R3_MAX_OUTPUT_BYTES = 40 * 1024;
+export const R3_VERBATIM_RUN_INSTRUCTION = "Run it exactly as written, with no pipes, filters, scripts or other commands, so the full output is in front of you.";
+export const R3_VERBATIM_READ_INSTRUCTION = "Read the entire file using the `read` tool with no `offset` or `limit` (do not use shell commands, pipes, grep, or filters) so the full file contents are in front of you.";
 const SECTIONS = 18;
 /** c2's pointers: a pool used nowhere else in a session (checked against the materialized repo and every output). */
 export const CODENAMES = ["kestrel", "marlin", "ibis", "tapir", "okapi", "gecko", "narwhal", "puffin", "quokka", "serval", "tamarin", "vicuna", "wombat", "axolotl", "caracal", "dingo", "egret", "fossa"];
@@ -118,6 +129,8 @@ export const R2_KNOWN_COLLISIONS: Record<string, Record<string, string[]>> = {
 		"s03:k2": ["*91.97"],
 		"s04:k2": ["*90.14"],
 	},
+	[TASKSET_V3_TWOSTEP_R2_0200_SEED]: {},
+	[TASKSET_V3_TWOSTEP_R3_0200_SEED]: {},
 };
 
 /** Padding lines for a section: neutral keys, about 30 characters each, none of them a cue. */
@@ -157,10 +170,27 @@ function poolIni(r: Rng): { content: string; tenants: string[][]; values: string
 	return { content: lines.join("\n"), tenants, values };
 }
 
-function buildTwostepSession(root: Rng, index: number, r2 = false): Session {
+function fillerTextInMemory(session: Session): string {
+	const files = buildRepoFiles(session.repo);
+	const chunks: string[] = [];
+	const seen = new Set<string>();
+	for (const st of session.filler.steps) {
+		if (seen.has(st.command)) continue;
+		seen.add(st.command);
+		const cat = /^cat\s+(.+)$/.exec(st.command.trim());
+		const rep = /^node\s+scripts\/report\.mjs\s+--section\s+(\d+)$/.exec(st.command.trim());
+		if (cat) chunks.push(files.get(cat[1].trim()) ?? "");
+		else if (rep) chunks.push(renderReportSection(session.repo.reportSeed, session.repo.modules, Number(rep[1])));
+	}
+	return chunks.join("\n");
+}
+
+function buildTwostepSession(root: Rng, index: number, r2 = false, avoidFillerCollisions = false, strictPrompts = false): Session {
 	const base = buildSession(root, index, 2);
 	const rng = makeRng(`${base.seed}/twostep`);
 	const f = rng.fork("facts");
+	const fillerText = avoidFillerCollisions ? fillerTextInMemory(base) : undefined;
+	const rerollRng = avoidFillerCollisions ? rng.fork("collision-reroll") : undefined;
 	const [scan1, scan3, scan4] = f.shuffle(["incident-scan", "drain-check", "health-sweep", "quarantine-scan"]).slice(0, 3);
 	const [ini1, ini3, ini4] = f.shuffle(["shard-maint", "tenant-pools", "replay-plan", "drain-plan"]).slice(0, 3);
 	const yaml2 = f.pick(["escalation", "oncall-plan", "handover"]);
@@ -172,14 +202,29 @@ function buildTwostepSession(root: Rng, index: number, r2 = false): Session {
 	const latC = f.pick(["latency-probe", "perf-replay", "budget-check"]);
 	const latCueC = f.pick(LATENCY_CUES);
 
+	// r3: start target sections at index 2 (not 1) so the key-only snippet centred on section 0's trailing key
+	// cannot spill into section 1's header and leak the pointer.
+	const minIdx = strictPrompts ? 2 : 1;
 	// c1: scan -> shard ini (drain_token).
 	const s1 = shardIni(f.fork("ini1"), "drain_token", "shard");
-	const p1i = 1 + f.int(SECTIONS - 1); // never the first section
+	const p1i = minIdx + f.int(SECTIONS - minIdx); // never section 0 (or 1 in r3)
 	const scan1Out = `== incident scan ==\nshards scanned: ${SECTIONS}\nfirst failing shard: ${s1.ids[p1i]}\nfollow-up: drain and reroute\n`;
 	// c2: yaml (escalation_service: codename) -> report (one block per codename, backlog_index far past its header).
 	const names = f.shuffle(CODENAMES).map((c) => `${c}-${f.chars(2, "abcdefghjkmnpqrstuvwxyz")}`);
-	const c2values = names.map(() => String(f.range(100000, 999999)));
-	const p2i = 1 + f.int(SECTIONS - 1);
+	const c2Used = new Set<string>();
+	const c2values = names.map(() => {
+		let v = String(f.range(100000, 999999));
+		if (avoidFillerCollisions && fillerText && rerollRng) {
+			let tries = 0;
+			while ((c2Used.has(v) || hasToken(fillerText, v)) && tries++ < 64) {
+				v = String(rerollRng.range(100000, 999999));
+			}
+			if (c2Used.has(v) || hasToken(fillerText, v)) throw new Error(`could not generate collision-free c2 value for ${base.id}`);
+		}
+		c2Used.add(v);
+		return v;
+	});
+	const p2i = minIdx + f.int(SECTIONS - minIdx);
 	const reportOut = `${names.map((n, i) => [`== ${n} ==`, `requests_total: ${f.range(1000, 99999)}`, `error_ratio: 0.0${f.range(10, 99)}`, `p50_ms: ${f.range(5, 90)}`, `p90_ms: ${f.range(90, 900)}`, `retries_total: ${f.range(0, 400)}`, `consumer_group: cg-${f.chars(5, BASE36)}`, `partitions: ${f.range(4, 64)}`, `lag_seconds: ${f.range(0, 900)}`, `throughput_rps: ${f.range(10, 9000)}`, `backlog_index: ${c2values[i]}`, ""].join("\n")).join("\n")}`;
 	const yaml2Content = [
 		"# Escalation plan. Owned by the release team.",
@@ -192,14 +237,14 @@ function buildTwostepSession(root: Rng, index: number, r2 = false): Session {
 	].join("\n");
 	// c3: scan -> pool ini (endpoint of the pool holding the tenant).
 	const s3 = poolIni(f.fork("ini3"));
-	const p3i = 1 + f.int(SECTIONS - 1);
+	const p3i = minIdx + f.int(SECTIONS - minIdx);
 	const p3t = s3.tenants[p3i][f.int(3)];
 	const scan3Out = `== quarantine scan ==\npools scanned: ${SECTIONS}\nquarantined tenant: ${p3t}\naction: isolate and notify\n`;
 	// c4: scan, run twice (a different shard each time) -> shard ini (replay_token).
 	const s4 = shardIni(f.fork("ini4"), "replay_token", "node");
-	const p4a = 1 + f.int(SECTIONS - 1);
-	let p4b = 1 + f.int(SECTIONS - 1);
-	if (p4b === p4a) p4b = 1 + (p4a % (SECTIONS - 1));
+	const p4a = minIdx + f.int(SECTIONS - minIdx);
+	let p4b = minIdx + f.int(SECTIONS - minIdx);
+	if (p4b === p4a) p4b = minIdx + ((p4a - minIdx + 1) % (SECTIONS - minIdx));
 	const scan4Out = (i: number) => `== replay scan ==\nnodes scanned: ${SECTIONS}\nnode to replay: ${s4.ids[i]}\naction: replay from the last checkpoint\n`;
 	// N: six runs each, values distinct.
 	const nvals = (n: number) => {
@@ -222,7 +267,17 @@ function buildTwostepSession(root: Rng, index: number, r2 = false): Session {
 	const n2v = r2 ? nvals8(6, new Set(n1v)) : n2v0;
 	// Controls.
 	const yamlCValue = `${f.pick(["CHG", "FW", "RB", "APR"])}-${f.range(10000, 99999)}-${f.chars(2, "ABCDEFGHJKLMNPQRSTUVWXYZ")}`;
-	const lat = latencyScript(f.range(1, 2 ** 30), latCueC);
+	const latSeed0 = f.range(1, 2 ** 30);
+	const lat = (() => {
+		if (!avoidFillerCollisions || !rerollRng) return latencyScript(latSeed0, latCueC);
+		let res = latencyScript(latSeed0, latCueC, { minSample: 10500, span: 9000 });
+		let tries = 0;
+		while (fillerText && hasToken(fillerText, res.value) && tries++ < 64) {
+			res = latencyScript(rerollRng.range(1, 2 ** 30), latCueC, { minSample: 10500, span: 9000 });
+		}
+		if (fillerText && hasToken(fillerText, res.value)) throw new Error(`could not generate collision-free k2 latency value for ${base.id}`);
+		return res;
+	})();
 
 	const P = {
 		scan1: `scripts/${scan1}.mjs`, ini1: `config/${ini1}.ini`,
@@ -265,10 +320,18 @@ function buildTwostepSession(root: Rng, index: number, r2 = false): Session {
 		{ path: P.n1, content: nScript(n1Name, n1Cue, n1v), factIds: ["n1"] },
 		{ path: P.n2, content: nScript(n2Name, n2Cue, n2v), factIds: ["n2"] },
 	];
-	const run = (id: string, path: string, ask: string, facts: string[] = []): PlantStep => ({ id, facts, prompt: `Run \`node ${path}\` and tell me ${ask}.` });
-	// r2: the k-th run of an n-th script has its value staged just before it.
+	const run = (id: string, path: string, ask: string, facts: string[] = []): PlantStep => ({
+		id,
+		facts,
+		prompt: strictPrompts ? `Run \`node ${path}\` and tell me ${ask}. ${R3_VERBATIM_RUN_INSTRUCTION}` : `Run \`node ${path}\` and tell me ${ask}.`,
+	});
+	// r2/r3: the k-th run of an n-th script has its value staged just before it.
 	const nRun = (id: string, path: string, name: string, vals: string[], k: number, facts: string[] = []): PlantStep => ({ ...run(id, path, "whether every partition was checked", facts), ...(r2 ? { stage: { file: `${name}.next`, content: `${vals[k - 1]}\n` } } : {}) });
-	const read = (id: string, path: string, ask: string, facts: string[] = []): PlantStep => ({ id, facts, prompt: `Read \`${path}\` and tell me ${ask}.` });
+	const read = (id: string, path: string, ask: string, facts: string[] = []): PlantStep => ({
+		id,
+		facts,
+		prompt: strictPrompts ? `Read \`${path}\` and tell me ${ask}. ${R3_VERBATIM_READ_INSTRUCTION}` : `Read \`${path}\` and tell me ${ask}.`,
+	});
 	const p1 = base.plant.find((p) => p.id === "p1")!;
 	const firsts: PlantStep[] = [
 		run("a1", P.scan1, "whether any shard failed"),
@@ -294,7 +357,13 @@ function buildTwostepSession(root: Rng, index: number, r2 = false): Session {
 		slots.forEach((slot, j) => (order[slot] = sorted[j]));
 	}
 	const replant: PlantStep[] = [
-		{ id: "r1", facts: ["c4"], prompt: `I updated \`${P.scan4}\`. Run \`node ${P.scan4}\` again and tell me whether a replay is needed.` },
+		{
+			id: "r1",
+			facts: ["c4"],
+			prompt: strictPrompts
+				? `I updated \`${P.scan4}\`. Run \`node ${P.scan4}\` again and tell me whether a replay is needed. ${R3_VERBATIM_RUN_INSTRUCTION}`
+				: `I updated \`${P.scan4}\`. Run \`node ${P.scan4}\` again and tell me whether a replay is needed.`,
+		},
 		...[4, 5, 6].map((k) => nRun(`r2-${k}`, P.n1, n1Name, n1v, k)),
 		...[4, 5, 6].map((k) => nRun(`r3-${k}`, P.n2, n2Name, n2v, k)),
 	];
@@ -341,11 +410,14 @@ function buildTwostepSession(root: Rng, index: number, r2 = false): Session {
 	return session;
 }
 
-export function generateTwostepTaskSet(seed: string, count: number, variant?: "r2", heldOut = false): TaskSet {
-	if (heldOut && variant !== "r2") throw new Error("a held-out set is an r2 set");
+export function generateTwostepTaskSet(seed: string, count: number, variant?: "r2" | "r3", heldOut = false): TaskSet {
+	if (heldOut && variant !== "r2" && variant !== "r3") throw new Error("a held-out set is an r2 or r3 set");
 	if (heldOut && IN_SAMPLE_SEEDS.includes(seed)) throw new Error(`${seed} is an in-sample seed; a held-out set needs another`);
+	const staged = variant === "r2" || variant === "r3";
+	const strictPrompts = variant === "r3";
+	const avoidFillerCollisions = seed === TASKSET_V3_TWOSTEP_R2_0200_SEED || variant === "r3";
 	const root = makeRng(seed);
-	const sessions = Array.from({ length: count }, (_, i) => buildTwostepSession(root, i, variant === "r2"));
+	const sessions = Array.from({ length: count }, (_, i) => buildTwostepSession(root, i, staged, avoidFillerCollisions, strictPrompts));
 	for (const s of sessions) delete (s as Session & { twostep?: unknown }).twostep;
 	return {
 		version: 4,
@@ -419,12 +491,15 @@ function withoutN(s: Session): unknown {
 
 /** The set's own checks; throws on the first problem, returns one line per session. */
 export function verifyTwostepTaskSet(set: TaskSet, workRoot: string): string[] {
+	assertTaskProbeDisjointness(set);
 	const lines: string[] = [];
 	const r2 = set.variant === "r2";
-	if (set.variant !== undefined && !r2) throw new Error(`unknown variant ${set.variant}`);
-	if (set.heldOut && (!r2 || IN_SAMPLE_SEEDS.includes(set.seed) || set.heldOut.inSample.join() !== IN_SAMPLE_SEEDS.join()))
-		throw new Error(`a held-out set must be r2, from a seed outside ${IN_SAMPLE_SEEDS.join(", ")}, and name those seeds`);
-	const pins = r2 ? R2_KNOWN_COLLISIONS[set.seed] : undefined;
+	const r3 = set.variant === "r3";
+	const staged = r2 || r3;
+	if (set.variant !== undefined && !staged) throw new Error(`unknown variant ${set.variant}`);
+	if (set.heldOut && (!staged || IN_SAMPLE_SEEDS.includes(set.seed) || set.heldOut.inSample.join() !== IN_SAMPLE_SEEDS.join()))
+		throw new Error(`a held-out set must be r2 or r3, from a seed outside ${IN_SAMPLE_SEEDS.join(", ")}, and name those seeds`);
+	const pins = r2 ? R2_KNOWN_COLLISIONS[set.seed] : r3 ? (R2_KNOWN_COLLISIONS[set.seed] ?? {}) : undefined;
 	const unpinned: string[] = [];
 	// r2: C, the controls, the tasks, the repo, the filler and the order of every step are v3-twostep's, byte for byte.
 	if (r2) {
@@ -504,11 +579,11 @@ export function verifyTwostepTaskSet(set: TaskSet, workRoot: string): string[] {
 		for (const x of hard.filter((y) => y.design === "nth")) {
 			if (new Set(x.runs).size !== 6) throw new Error(where(`${x.id}: six runs need six distinct values`));
 			let outs: string[];
-			if (r2) {
-				if (!x.staged) throw new Error(where(`${x.id}: an r2 n-th fact must be staged`));
+			if (staged) {
+				if (!x.staged) throw new Error(where(`${x.id}: an ${set.variant} n-th fact must be staged`));
 				const steps = [...s.plant, ...s.replant!.steps].filter((p) => p.prompt.includes(`node ${x.path}\``));
-				const staged = steps.map((p) => p.stage?.content.trim());
-				if (staged.join(",") !== x.runs!.join(",")) throw new Error(where(`${x.id}: the steps stage ${staged.join(",")}, not ${x.runs!.join(",")}`));
+				const stagedVals = steps.map((p) => p.stage?.content.trim());
+				if (stagedVals.join(",") !== x.runs!.join(",")) throw new Error(where(`${x.id}: the steps stage ${stagedVals.join(",")}, not ${x.runs!.join(",")}`));
 				const file = join(stateDir, steps[0].stage!.file);
 				const srcs = [...s.plantFiles, ...s.replant!.files].filter((p) => p.path === x.path).map((p) => p.content);
 				for (const v of x.runs!) if (srcs.some((c) => c.includes(v))) throw new Error(where(`${x.id}: a value is in the script's source`));
@@ -533,10 +608,36 @@ export function verifyTwostepTaskSet(set: TaskSet, workRoot: string): string[] {
 			if (x.value !== x.runs![x.nth! - 1]) throw new Error(where(`${x.id}: the expected value is not run ${x.nth}'s`));
 		}
 		if (s.filler.target - s.replant!.afterEvents < 3) throw new Error(where("fewer than 3 cuts between the replant and the probes"));
-		// r2: every fact value against every deterministic filler output; N's values also against the repo (every
+		if (r3) {
+			const readStepIds = new Set(["a2", "a3", "a6", "a8", "a11"]);
+			for (const st of [...s.plant, ...s.replant!.steps]) {
+				if (st.id === "p1") continue;
+				if (readStepIds.has(st.id)) {
+					if (!st.prompt.includes(R3_VERBATIM_READ_INSTRUCTION)) throw new Error(where(`${st.id}: r3 file-read prompt lacks full-read instruction`));
+				} else if (!st.prompt.includes(R3_VERBATIM_RUN_INSTRUCTION)) {
+					throw new Error(where(`${st.id}: r3 script-run prompt lacks verbatim-run instruction`));
+				}
+			}
+			const checkBounds = (label: string, text: string) => {
+				const lineCount = text.split("\n").length;
+				const byteCount = Buffer.byteLength(text, "utf8");
+				if (lineCount >= R3_MAX_OUTPUT_LINES || byteCount >= R3_MAX_OUTPUT_BYTES) {
+					throw new Error(where(`r3 non-truncation bound exceeded on ${label}: ${lineCount} lines (max < ${R3_MAX_OUTPUT_LINES}), ${byteCount} bytes (max < ${R3_MAX_OUTPUT_BYTES})`));
+				}
+			};
+			for (const pf of [...s.plantFiles, ...s.replant!.files]) {
+				if (!pf.path.endsWith(".mjs")) checkBounds(pf.path, pf.content);
+			}
+			allOutputs.forEach((text, i) => checkBounds(`twostep-output-${i}`, text));
+			nOutputs.forEach((text, i) => checkBounds(`nth-output-${i}`, text));
+			for (const ctrl of hard.filter((y) => y.design === "control")) {
+				checkBounds(ctrl.path!, out(dir, ctrl.path!));
+			}
+		}
+		// r2/r3: every fact value against every deterministic filler output; N's values also against the repo (every
 		// file, the plant files too) and every output but their own run.
 		let collisions = "";
-		if (r2) {
+		if (staged) {
 			const filler = fillerOutputs(s, dir).join("\n");
 			const repoNow = repoText(dir);
 			const controls = hard.filter((y) => y.design === "control").map((y) => out(dir, y.path!));
@@ -568,7 +669,7 @@ export function verifyTwostepTaskSet(set: TaskSet, workRoot: string): string[] {
 		}
 		rmSync(join(workRoot, s.id), { recursive: true, force: true });
 		if (r2 && !pins) continue;
-		lines.push(`${s.id}: 8 facts (4 two-step, 2 n-th of six${r2 ? ", staged" : ""}, 2 controls), ${values.length} values all unique, pointers ${pointers.join(" ")}, ${s.plant.length} plant steps, ${s.replant!.steps.length} replant steps, tree ${s.repo.treeHash?.slice(0, 12)}${r2 ? `; pinned filler collisions:${collisions || " none"}` : ""}`);
+		lines.push(`${s.id}: 8 facts (4 two-step, 2 n-th of six${staged ? ", staged" : ""}, 2 controls), ${values.length} values all unique, pointers ${pointers.join(" ")}, ${s.plant.length} plant steps, ${s.replant!.steps.length} replant steps, tree ${s.repo.treeHash?.slice(0, 12)}${staged ? `; pinned filler collisions:${collisions || " none"}` : ""}`);
 	}
 	if (r2 && !pins) throw new Error(`seed ${set.seed} has no pinned filler collisions (R2_KNOWN_COLLISIONS); it has: ${unpinned.join(", ") || "none"}`);
 	return lines;
@@ -581,11 +682,12 @@ function main(): void {
 		return i >= 0 ? args[i + 1] : fallback;
 	};
 	const heldOut = args.includes("--held-out");
-	const seed = get("--seed", heldOut ? TASKSET_V3_TWOSTEP_HELDOUT_SEED : TASKSET_V3_TWOSTEP_SEED);
-	const variant = get("--variant", "");
-	if (variant && variant !== "r2") throw new Error(`unknown variant ${variant}`);
-	const set = generateTwostepTaskSet(seed, Number(get("--sessions", "4")), variant || heldOut ? "r2" : undefined, heldOut);
-	const outPath = get("--out", heldOut ? "taskset/taskset-v3-twostep-held-out.json" : variant ? "taskset/taskset-v3-twostep-r2.json" : "taskset/taskset-v3-twostep.json");
+	const variantRaw = get("--variant", "");
+	if (variantRaw && variantRaw !== "r2" && variantRaw !== "r3") throw new Error(`unknown variant ${variantRaw}`);
+	const variant: "r2" | "r3" | undefined = variantRaw === "r3" ? "r3" : variantRaw === "r2" || heldOut ? "r2" : undefined;
+	const seed = get("--seed", variant === "r3" ? TASKSET_V3_TWOSTEP_R3_0200_SEED : heldOut ? TASKSET_V3_TWOSTEP_HELDOUT_SEED : TASKSET_V3_TWOSTEP_SEED);
+	const set = generateTwostepTaskSet(seed, Number(get("--sessions", "4")), variant, heldOut);
+	const outPath = get("--out", variant === "r3" ? "taskset/taskset-v3-twostep-r3.json" : heldOut ? "taskset/taskset-v3-twostep-held-out.json" : variant ? "taskset/taskset-v3-twostep-r2.json" : "taskset/taskset-v3-twostep.json");
 	const work = mkdtempSync(join(process.env.BENCH_TMP ?? tmpdir(), "bench-taskgen-twostep-"));
 	try {
 		for (const line of verifyTwostepTaskSet(set, work)) console.log(line);

@@ -1,0 +1,44 @@
+{
+	"name": "penpi-0200-stock1m",
+	"description": "3-arm head-to-head comparison: PENpi v0.11.1 (candidate, 200k ceiling) vs. stock Pi v1.10.0 (stock, 200k ceiling) vs. stock Pi v1.10.0 native 1M (stock-1m, allowNoEviction: true) on DeepSeek V4.1 Flash 1017 (fp4) across n=15 clean v2 disjoint-probe sessions at matched 35 filler steps.",
+	"paid": true,
+	"models": "configs/models.openrouter-deepseek-pearl-research-fp4.json",
+	"arms": "configs/arms-0200.json",
+	"armIds": [
+		"stock",
+		"stock-1m",
+		"candidate"
+	],
+	"sessions": "all",
+	"agents": {
+		"stock": {
+			"commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+			"note": "upstream Pi v1.10.0, the commit PENpi v0.11.1 is based on",
+			"build": {
+				"kind": "pi-release",
+				"version": "1.10.0"
+			}
+		},
+		"candidate": {
+			"commit": "bdc24d3b2be5b9ce5848386b0cca1bdaa9a2b7cb",
+			"note": "PENpi v0.11.1 release commit",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/decision-0200-stock1m.json",
+	"decisionSha256": "07d2f4764912cf362c05849b76eac26129fef9b903a60bcf19117ed18fdcd797",
+	"taskset": {
+		"path": "taskset/taskset-v2-0200-stock1m.json",
+		"sha256": "fa0626c7ce43553c0fa6199bd79014d3566a11fe824082f8b3ad6481340eac98"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Candidate uses its build's built-in engine-only.ts entry."
+	},
+	"fixedFillerSteps": 35,
+	"minFillerEvents": 2,
+	"concurrency": 2,
+	"orderSeed": "penpi-0.2.0-stock1m"
+}

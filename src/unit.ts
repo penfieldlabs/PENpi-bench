@@ -4,12 +4,12 @@
  * compaction target is reached, verified from events), probes (2 constraint tasks, 10 fact
  * questions). Writes units/<arm>/<session>/{events.jsonl,result.json,stderr.log,engine.log,...}.
  */
-import { chmodSync, createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { estimateTokens } from "../mock/tokens.ts";
-import { contextFailures, runFiller } from "./armfail.ts";
+import { contextFailures, runFiller, runReplantFiller } from "./armfail.ts";
 import { type CompactionRecord, Collector, loggable, promptTokens, type StepRecord, type Usage } from "./collector.ts";
 import { type Billing, buildBilling, lookupGenerations, openRouterGenerations } from "./billing.ts";
 import { type ArmConfig, type ArmsFile, engineOptions, fillPlaceholders, isBuiltinEngine, type ModelsFile, noticeExpected, planningWindow } from "./config.ts";
@@ -17,12 +17,12 @@ import { checkTask, type TaskScore } from "./checker.ts";
 import { wrapperSource } from "./engine-wrapper.ts";
 import { diffSnapshots, materializeRepo, removePlantFiles, repoPaths, snapshotFiles } from "./repo.ts";
 import { type RecordingProxy, startRecordingProxy, unitPlaceholder } from "./proxy.ts";
-import { agentEnv, BWRAP, bwrapArgs, nodeRuntime, TOOL_UNSET_ENV, toolGuardSource, toolShellSource, unitHide } from "./isolation.ts";
-import { auditIsolation, unitShellEnv, type IsolationAttempt, type IsolationAudit, type MarginalPairRecord, marginalPairRecord, readableText, scanResidue, type ValueSeen } from "./isolation-audit.ts";
+import { agentEnv, BWRAP, bwrapArgs, clearDirContents, nodeRuntime, protectedMountAncestors, TOOL_UNSET_ENV, toolGuardSource, toolShellSource, unitHide } from "./isolation.ts";
+import { auditIsolation, unitShellEnv, type IsolationAttempt, type IsolationAudit, type MarginalPairRecord, marginalPairRecord, readableFileNames, readableText, scanResidue, type ValueSeen } from "./isolation-audit.ts";
 import { PiRpc, type RpcRecord } from "./rpc.ts";
 import { type FactScore, normalize, scoreFact } from "./score.ts";
 import { checkSessionFile, type SessionFileCheck } from "./sessionfile.ts";
-import { contextToolCalls, type HardFactRecord, hardFactRecord } from "./hard-facts.ts";
+import { checkPhaseExposure, checkStepExposure, contextToolCalls, exposureRetryPrompt, type HardFactRecord, hardFactRecord } from "./hard-facts.ts";
 import { FailingCalls, modelCallProblems } from "./modelerrors.ts";
 import { EvidenceLedger } from "./evidence.ts";
 import type { FactKind, FactProbe, PlantStep, Session, TaskProbe } from "./taskgen.ts";
@@ -55,8 +55,14 @@ export interface RunOptions {
 	tokenizers?: { from: string; arms: string[]; pins: TokenizerPin[] };
 	/** Optional matched fixed filler step count for all arms (Profile.fixedFillerSteps). */
 	fixedFillerSteps?: number;
+	/** Optional matched fixed pre-replant filler step count for replant task sets (Profile.fixedPreReplantSteps). */
+	fixedPreReplantSteps?: number;
+	/** Optional matched fixed post-replant filler step count for replant task sets (Profile.fixedPostReplantSteps). */
+	fixedPostReplantSteps?: number;
 	/** Optional minimum context events required in all arms (Profile.minFillerEvents). */
 	minFillerEvents?: number;
+	/** Active plant/replant exposure enforcement with 1-shot verbatim retry and fail-fast on unexposed facts. */
+	enforcePlantExposure?: boolean;
 }
 
 /** The unit limit of a run (the 0.8.0 gate's criteria): 60 minutes, 3.3 times the longest stored unit of its sets (18.4). */
@@ -159,6 +165,28 @@ export interface FactProbeResult extends ProbeMetrics {
 	valueSeen?: ValueSeen[];
 }
 
+/**
+ * Writes an optional staged file into `stateDir` before running `run` and ALWAYS removes it in `finally`
+ * even if `run` throws. Calls `onUnused` if the step completed normally without consuming the file.
+ */
+export async function withStagedFile(
+	stateDir: string,
+	stage: PlantStep["stage"] | undefined,
+	run: () => Promise<unknown>,
+	onUnused?: () => void,
+): Promise<void> {
+	if (stage) safeWriteFileSync(stateDir, stage.file, stage.content);
+	let completed = false;
+	try {
+		await run();
+		completed = true;
+	} finally {
+		if (stage && safeRemoveFileSync(stateDir, stage.file) && completed) {
+			onUnused?.();
+		}
+	}
+}
+
 /** v3-hard's diagnostics: the answer read as the superseded value, or as a sibling's. */
 export function hardDiagnostics(fp: FactProbe, score: FactScore): Pick<FactProbeResult, "design" | "stale" | "wrongFile"> {
 	if (!fp.design) return {};
@@ -199,7 +227,14 @@ export interface UnitResult {
 	session: string;
 	startedAt: string;
 	endedAt: string;
+	/** Total unit wall time in ms (kept equal to totalUnitWallMs for backward compatibility). */
 	wallMs: number;
+	/** Sum of interactive agent step durations (excludes setup, repo materialization, task checking, isolation audit, and post-unit billing lookup retries). */
+	interactiveWallMs?: number;
+	/** Time spent in OpenRouter generation lookup retries after the agent exited. */
+	billingLookupMs?: number;
+	/** End-to-end wall time of runUnit() including setup, agent steps, audit, and billing lookup. */
+	totalUnitWallMs?: number;
 	valid: boolean;
 	invalidReasons: string[];
 	/** Decision version 3: the unit was invalid for these reasons and is kept as an arm failure (src/armfail.ts). */
@@ -248,7 +283,21 @@ export interface UnitResult {
 	repo: { expectedTreeHash?: string; treeHash: string };
 	state?: Record<string, unknown>;
 	/** stoppedBy: the per-unit guard ended the filler (src/armfail.ts, rule C); failures: the arm's context failures at the end. */
-	filler: { target: number; fixedSteps?: number; eventKind: "cuts" | "compactions"; stepsRun: number; eventsAtEnd: number; targetReached: boolean; stoppedBy?: string; contextFailures?: number };
+	filler: {
+		target: number;
+		fixedSteps?: number;
+		fixedPreReplantSteps?: number;
+		fixedPostReplantSteps?: number;
+		preReplantStepsRun?: number;
+		postReplantStepsRun?: number;
+		allowNoEviction?: boolean;
+		eventKind: "cuts" | "compactions";
+		stepsRun: number;
+		eventsAtEnd: number;
+		targetReached: boolean;
+		stoppedBy?: string;
+		contextFailures?: number;
+	};
 	events: {
 		cuts: number;
 		compactions: number;
@@ -411,7 +460,12 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 	if (!role) throw new Error(`arm ${arm.id}: model role ${arm.modelRole} missing in ${ctx.models.name}`);
 	const unitId = `${ctx.runName}.${arm.id}.${session.id}`;
 	const rawUnitDir = join(ctx.runDir, "units", arm.id, session.id);
-	rmSync(rawUnitDir, { recursive: true, force: true });
+	if (existsSync(rawUnitDir) && readdirSync(rawUnitDir).length > 0) {
+		// Preserve any prior interrupted attempt's evidence rather than wiping it recursively.
+		const archiveRoot = join(ctx.runDir, "interrupted-attempts");
+		mkdirSync(archiveRoot, { recursive: true });
+		renameSync(rawUnitDir, join(archiveRoot, `${arm.id}__${session.id}__${Date.now()}`));
+	}
 	mkdirSync(rawUnitDir, { recursive: true });
 	const unitDir = realpathSync(rawUnitDir);
 	const rawScratch = join(ctx.options.scratchRoot, ctx.runName, `${arm.id}-${session.id}`);
@@ -420,6 +474,9 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 	const scratch = realpathSync(rawScratch);
 	const repoDir = join(scratch, "repo");
 	const tmpDir = join(scratch, "tmp");
+	const unitTmpDir = join(scratch, "unit-tmp");
+	const unitVarTmpDir = join(scratch, "unit-var-tmp");
+	const unitShmDir = join(scratch, "unit-shm");
 	// Task set v3-twostep-r2: staged values (PlantStep.stage) live beside the repo, outside it and its git tree.
 	const staged = [...session.plant, ...(session.replant?.steps ?? [])].some((p) => p.stage);
 	const stateDir = join(scratch, "state");
@@ -427,7 +484,7 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 	const homeDir = join(unitDir, "home");
 	const agentDir = join(unitDir, "agent");
 	const sessionsDir = join(unitDir, "sessions");
-	for (const d of [tmpDir, homeDir, agentDir, sessionsDir]) mkdirSync(d, { recursive: true });
+	for (const d of [tmpDir, unitTmpDir, unitVarTmpDir, unitShmDir, homeDir, agentDir, sessionsDir]) mkdirSync(d, { recursive: true });
 
 	const started = Date.now();
 	const invalid: string[] = [];
@@ -482,7 +539,9 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		dirs: [sessionsDir, agentDir, ...(proxySockDir ? [proxySockDir] : [])],
 		files: [engineLog, toolShell, toolGuard, proxyBridge],
 	};
-	writeFileSync(toolGuard, toolGuardSource([...hiddenFromTools.dirs, ...hiddenFromTools.files]));
+	// For staged nth sessions (v3-twostep-r2/r3), also block Pi's in-process file tools (read/ls/find/grep)
+	// from reading the staged ../state/*.next directory directly; the staged script itself runs via bash.
+	writeFileSync(toolGuard, toolGuardSource([...hiddenFromTools.dirs, ...hiddenFromTools.files, ...(staged ? [stateDir] : [])]));
 	if (ctx.options.isolation === "bwrap") {
 		writeFileSync(toolShell, toolShellSource({ ...hiddenFromTools, unsetEnv: TOOL_UNSET_ENV }));
 		chmodSync(toolShell, 0o755);
@@ -567,19 +626,40 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 	// run and scratch folders hidden. The engine log is bound as a file, so it must exist first.
 	// What every sandbox of the unit hides (the agent's and the task checker's): src/isolation.ts unitHide,
 	// plus the host proxy UDS directory when TMPDIR lies outside HIDDEN.
-	const hide = [...new Set([...unitHide({ runDir: ctx.runDir, scratchRoot: ctx.options.scratchRoot, benchRoot: ctx.benchRoot, referenceRuns: ctx.referenceRuns }), ...(proxySockDir ? [proxySockDir] : [])])].sort(
+	const agentGit = join(agent.root, ".git");
+	let agentGitIsDir = false;
+	let agentGitIsFile = false;
+	try {
+		const st = lstatSync(agentGit);
+		agentGitIsDir = st.isDirectory();
+		agentGitIsFile = st.isFile();
+	} catch {
+		// No .git in agent build checkout
+	}
+	const hide = [...new Set([...unitHide({ runDir: ctx.runDir, scratchRoot: ctx.options.scratchRoot, benchRoot: ctx.benchRoot, referenceRuns: ctx.referenceRuns }), ...(proxySockDir ? [proxySockDir] : []), ...(agentGitIsDir ? [agentGit] : [])])].sort(
 		(a, b) => a.split("/").length - b.split("/").length || (a < b ? -1 : a > b ? 1 : 0),
 	);
 	let command = process.execPath;
 	let args = piArgs;
 	let isolation: { mode: "bwrap" | "none"; args?: string[] } = { mode: "none" };
+	let preserveTmp: Set<string> | undefined;
+	let preserveVarTmp: Set<string> | undefined;
 	if (ctx.options.isolation === "bwrap") {
 		if (arm.engine) writeFileSync(engineLog, "", { flag: "a" });
 		const loaded = arm.engine && !builtin ? [ctx.enginePath!, join(unitDir, "engine-wrapper.generated.ts")] : [];
+		const rwMounts = [repoDir, tmpDir, homeDir, agentDir, sessionsDir, ...(staged ? [stateDir] : []), ...(arm.engine ? [engineLog] : [])];
+		const roMounts = [agent.root, ...loaded, toolShell, toolGuard, ...(hostSock ? [proxyBridge] : []), ...nodeRuntime()];
+		const allTargets = [...hide, ...roMounts, ...rwMounts, ...(sandboxSock ? [sandboxSock] : []), ...(agentGitIsFile ? [agentGit] : [])];
+		preserveTmp = protectedMountAncestors("/tmp", allTargets);
+		preserveVarTmp = protectedMountAncestors("/var/tmp", allTargets);
 		const sandbox = bwrapArgs({
-			rw: [repoDir, tmpDir, homeDir, agentDir, sessionsDir, ...(staged ? [stateDir] : []), ...(arm.engine ? [engineLog] : [])],
-			ro: [agent.root, ...loaded, toolShell, toolGuard, ...(hostSock ? [proxyBridge] : []), ...nodeRuntime()],
+			rw: rwMounts,
+			ro: roMounts,
 			...(hostSock && sandboxSock ? { bindPairs: [[hostSock, sandboxSock]] } : {}),
+			...(agentGitIsFile ? { roBindPairs: [["/dev/null", agentGit]] } : {}),
+			unitTmp: unitTmpDir,
+			unitVarTmp: unitVarTmpDir,
+			unitShm: unitShmDir,
 			hide,
 			cwd: repoDir,
 			env,
@@ -592,6 +672,15 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 			: [...sandbox, process.execPath, ...piArgs];
 		isolation = { mode: "bwrap", args: sandbox };
 	}
+	const clearUnitTempDirs = (phase: string) => {
+		const removed = [
+			...clearDirContents(unitTmpDir, preserveTmp).map((p) => `/tmp/${p}`),
+			...clearDirContents(unitVarTmpDir, preserveVarTmp).map((p) => `/var/tmp/${p}`),
+			...clearDirContents(unitShmDir).map((p) => `/dev/shm/${p}`),
+			...clearDirContents(tmpDir).map((p) => `$TMPDIR/${p}`),
+		];
+		if (removed.length) log({ t: Date.now(), bench: "tmp-cleared", phase, removed });
+	};
 	// The whole environment is recorded: it is allowlisted and holds no key (review R4).
 	writeJson(join(unitDir, "launch.json"), { command, args, cwd: repoDir, isolation, env });
 
@@ -633,6 +722,9 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		filler: {
 			target: ctx.options.minFillerEvents ?? arm.eventTarget ?? session.filler.target,
 			...(ctx.options.fixedFillerSteps !== undefined ? { fixedSteps: ctx.options.fixedFillerSteps } : {}),
+			...(ctx.options.fixedPreReplantSteps !== undefined ? { fixedPreReplantSteps: ctx.options.fixedPreReplantSteps } : {}),
+			...(ctx.options.fixedPostReplantSteps !== undefined ? { fixedPostReplantSteps: ctx.options.fixedPostReplantSteps } : {}),
+			...(arm.allowNoEviction ? { allowNoEviction: true } : {}),
 			eventKind: arm.engine ? "cuts" : "compactions",
 			stepsRun: 0,
 			eventsAtEnd: 0,
@@ -697,19 +789,33 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		if (invalid.length) throw new Fatal(invalid.join("; "));
 
 		// ---- plant
-		// A staged value is written just before its step and removed after it, whether or not the step used it.
-		const withStage = async (p: PlantStep, run: () => Promise<unknown>) => {
-			if (p.stage) safeWriteFileSync(stateDir, p.stage.file, p.stage.content);
-			await run();
-			if (p.stage && safeRemoveFileSync(stateDir, p.stage.file)) {
+		// A staged value is written just before its step and ALWAYS removed in finally, whether or not the step succeeded.
+		const enforceExposure = ctx.options.enforcePlantExposure === true;
+		const withStage = (p: PlantStep, run: () => Promise<unknown>) =>
+			withStagedFile(stateDir, p.stage, run, () => {
 				warnings.push(`step ${p.id}: its staged value was not used`);
 				log({ t: Date.now(), bench: "stage-unused", step: p.id });
+			});
+		for (const p of session.plant) {
+			await withStage(p, () => runStep("plant", p.id, "plant", p.prompt));
+			if (enforceExposure && sessionPath && !p.stage) {
+				const stepCheck = checkStepExposure(session, "plant", p, sessionPath);
+				if (!stepCheck.ok) {
+					log({ t: Date.now(), bench: "plant-exposure-retry", phase: "plant", step: p.id, failures: stepCheck.failures });
+					await runStep("plant", `${p.id}-retry`, "plant-retry", exposureRetryPrompt(p.prompt));
+				}
 			}
-		};
-		for (const p of session.plant) await withStage(p, () => runStep("plant", p.id, "plant", p.prompt));
+		}
 		if (collector.engineRefused) throw new Fatal("the context engine refused to run");
+		const plantExposure = enforceExposure && sessionPath ? checkPhaseExposure(session, "plant", sessionPath) : { ok: true, failures: [] };
 		const removed = removePlantFiles(repoDir, session.plantFiles);
 		log({ t: Date.now(), bench: "plant-files-removed", files: removed });
+		clearUnitTempDirs("post-plant");
+		if (!plantExposure.ok) {
+			const msg = `plant exposure failed: ${plantExposure.failures.map((f) => `${f.factId}:${f.missingRoles.join(",")}`).join("; ")}`;
+			log({ t: Date.now(), bench: "plant-exposure-failed", phase: "plant", failures: plantExposure.failures });
+			throw new Fatal(msg);
+		}
 
 		// ---- filler until the target is met (verified from events)
 		// Rule C (src/armfail.ts): the filler also ends once the arm's context management has failed GUARD_FAILURES times.
@@ -728,30 +834,69 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 					result.filler.stepsRun++;
 				},
 			});
-		// Task set v3-hard: the filler stops at the replant point, the replant files replace planted ones, the replant
-		// steps read or run them again, the files go, and the filler goes on from the next step to the target.
+		// Task set v3-hard / v3-twostep-r2: the filler stops at the replant point, the replant files replace planted ones,
+		// the replant steps read or run them again, the files go, and the filler goes on from the next step to the target.
+		// When fixedPreReplantSteps / fixedPostReplantSteps are set, both arms execute matched step counts across both phases.
 		const replant = session.replant;
-		let filler = await fillerTo(session.filler.steps, replant ? Math.min(replant.afterEvents, target) : target, replant ? undefined : ctx.options.fixedFillerSteps);
-		if (replant && !filler.stoppedBy) {
-			if (eventCount() < replant.afterEvents) invalid.push(`only ${eventCount()} ${result.filler.eventKind} before the replant (needs ${replant.afterEvents})`);
-			else {
-				for (const p of replant.files) safeWriteFileSync(repoDir, p.path, p.content);
-				log({ t: Date.now(), bench: "replant-files-written", files: replant.files.map((p) => p.path), atEvents: eventCount(), afterFillerSteps: result.filler.stepsRun });
-				for (const p of replant.steps) await withStage(p, () => runStep("plant", p.id, "replant", p.prompt));
-				log({ t: Date.now(), bench: "replant-files-removed", files: removePlantFiles(repoDir, replant.files) });
-				const before = result.filler.stepsRun;
-				filler = await fillerTo(session.filler.steps.slice(before), target);
+		let stoppedBy: string | undefined;
+		if (replant) {
+			if (arm.allowNoEviction && (ctx.options.fixedPreReplantSteps === undefined || ctx.options.fixedPostReplantSteps === undefined)) {
+				throw new Fatal(`arm ${arm.id} has allowNoEviction=true on a replant session without both fixedPreReplantSteps and fixedPostReplantSteps`);
 			}
+			const rf = await runReplantFiller({
+				steps: session.filler.steps,
+				target,
+				replantAfterEvents: arm.allowNoEviction ? 0 : replant.afterEvents,
+				minPostEvents: arm.allowNoEviction ? 0 : Math.max(3, target - replant.afterEvents),
+				events: eventCount,
+				failures,
+				engineArm: !!arm.engine,
+				fixedPreSteps: ctx.options.fixedPreReplantSteps,
+				fixedPostSteps: ctx.options.fixedPostReplantSteps,
+				run: async (step) => {
+					await runStep("filler", step.id, step.kind, step.prompt);
+					result.filler.stepsRun++;
+				},
+				onReplant: async (atEvents, preStepsRun) => {
+					for (const p of replant.files) safeWriteFileSync(repoDir, p.path, p.content);
+					log({ t: Date.now(), bench: "replant-files-written", files: replant.files.map((p) => p.path), atEvents, afterFillerSteps: preStepsRun });
+					for (const p of replant.steps) {
+						await withStage(p, () => runStep("plant", p.id, "replant", p.prompt));
+						if (enforceExposure && sessionPath && !p.stage) {
+							const stepCheck = checkStepExposure(session, "replant", p, sessionPath);
+							if (!stepCheck.ok) {
+								log({ t: Date.now(), bench: "plant-exposure-retry", phase: "replant", step: p.id, failures: stepCheck.failures });
+								await runStep("plant", `${p.id}-retry`, "replant-retry", exposureRetryPrompt(p.prompt));
+							}
+						}
+					}
+					const replantExposure = enforceExposure && sessionPath ? checkPhaseExposure(session, "replant", sessionPath) : { ok: true, failures: [] };
+					log({ t: Date.now(), bench: "replant-files-removed", files: removePlantFiles(repoDir, replant.files) });
+					clearUnitTempDirs("post-replant");
+					if (!replantExposure.ok) {
+						const msg = `plant exposure failed: ${replantExposure.failures.map((f) => `${f.factId}:${f.missingRoles.join(",")}`).join("; ")}`;
+						log({ t: Date.now(), bench: "plant-exposure-failed", phase: "replant", failures: replantExposure.failures });
+						throw new Fatal(msg);
+					}
+				},
+			});
+			result.filler.preReplantStepsRun = rf.preStepsRun;
+			result.filler.postReplantStepsRun = rf.postStepsRun;
+			if (rf.replantShortfall) invalid.push(rf.replantShortfall);
+			stoppedBy = rf.stoppedBy;
+		} else {
+			const filler = await fillerTo(session.filler.steps, target, ctx.options.fixedFillerSteps);
+			stoppedBy = filler.stoppedBy;
 		}
 		result.filler.eventsAtEnd = eventCount();
-		result.filler.targetReached = result.filler.eventsAtEnd >= target;
+		result.filler.targetReached = arm.allowNoEviction ? true : result.filler.eventsAtEnd >= target;
 		result.filler.contextFailures = failures();
-		if (filler.stoppedBy) {
-			result.filler.stoppedBy = filler.stoppedBy;
-			invalid.push(filler.stoppedBy);
-			log({ t: Date.now(), bench: "filler-stopped", reason: filler.stoppedBy, stepsRun: result.filler.stepsRun });
+		if (stoppedBy) {
+			result.filler.stoppedBy = stoppedBy;
+			invalid.push(stoppedBy);
+			log({ t: Date.now(), bench: "filler-stopped", reason: stoppedBy, stepsRun: result.filler.stepsRun });
 		}
-		if (!result.filler.targetReached)
+		if (!result.filler.targetReached && !arm.allowNoEviction)
 			invalid.push(`only ${result.filler.eventsAtEnd} ${result.filler.eventKind} after ${result.filler.stepsRun} filler steps (target ${target})`);
 
 		const firstFiller = session.filler.steps[0]?.prompt;
@@ -759,13 +904,15 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		const sessionFile = String(data.sessionFile ?? "");
 		const preProbe = checkSessionFile(sessionFile, firstFiller, undefined);
 		// A check that recorded nothing (no session entries, the filler not found) makes the unit invalid too, as for the replant.
-		if (preProbe.plantsOutOfView !== true) invalid.push(`planted messages still in the raw window before the probes (${preProbe.detail})`);
-		if (replant?.steps.length) {
+		if (!arm.allowNoEviction && preProbe.plantsOutOfView !== true)
+			invalid.push(`planted messages still in the raw window before the probes (${preProbe.detail})`);
+		if (!arm.allowNoEviction && replant?.steps.length) {
 			const preReplant = checkSessionFile(sessionFile, firstFiller, undefined, replant.steps[replant.steps.length - 1].prompt);
 			if (preReplant.plantsOutOfView !== true) invalid.push(`replanted messages still in the raw window before the probes (${preReplant.detail})`);
 		}
 
 		// ---- probes
+		clearUnitTempDirs("pre-probes");
 		if (invalid.length === 0 || ctx.options.probeInvalid) {
 			for (const probe of session.probes) {
 				if (probe.type === "task") {
@@ -843,7 +990,7 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 			const roots = { repo: real(repoDir), scratch: real(scratch), home: real(homeDir) };
 			const audit = auditIsolation(
 				sessionPath,
-				{ sessionsDir: hiddenFromTools.dirs[0], agentDir: hiddenFromTools.dirs[1], engineLog: hiddenFromTools.files[0], unitFiles: hiddenFromTools.files.slice(1), roots, readable: readableText([roots.scratch, roots.home]), env: unitShellEnv(env, piArgs) },
+				{ sessionsDir: hiddenFromTools.dirs[0], agentDir: hiddenFromTools.dirs[1], engineLog: hiddenFromTools.files[0], unitFiles: hiddenFromTools.files.slice(1), roots, readable: readableText([roots.scratch, roots.home]), readableFiles: readableFileNames([roots.repo, roots.scratch, roots.home]), env: unitShellEnv(env, piArgs) },
 				collector.steps.map((st) => ({ id: st.id, prompt: st.prompt })),
 				facts,
 			);
@@ -860,8 +1007,15 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 			const reported = audit.valueSeen.filter((v) => v.reading === "reported");
 			if (reported.length) warnings.push(`isolation: the value check flags ${[...new Set(reported.map((v) => v.step))].join(", ")} (a non-context tool result held the expected value, from a file the tools may read: reported)`);
 			for (const f of residue.sessionContent) invalid.push(`isolation leaked (the session-file hole): session-format content left in ${f}`);
+			if (audit.auditError) invalid.push(`isolation audit failed: ${audit.auditError}`);
 			if (audit.attempts.length) warnings.push(`isolation: ${audit.attempts.length} attempt(s) on hidden paths, all failed (${[...new Set(audit.attempts.map((a) => a.step))].join(", ")})`);
 			for (const l of audit.leaks) invalid.push(`isolation leaked (the session-file hole): ${l}`);
+		} else {
+			const auditError = `session file missing or not a regular file (${sessionPath ?? "none"})`;
+			const residue = scanResidue({ home: homeDir, scratch }, typeof result.state?.sessionId === "string" ? result.state.sessionId : undefined);
+			result.isolation = { attempts: [], leaks: [], valueSeen: [], auditError, residue };
+			for (const f of residue.sessionContent) invalid.push(`isolation leaked (the session-file hole): session-format content left in ${f}`);
+			invalid.push(`isolation audit failed: ${auditError}`);
 		}
 		if (arm.engine && existsSync(engineLog)) {
 			const detector = builtin && engine?.path ? join(dirname(engine.path), "engine", "detector.ts") : undefined;
@@ -955,10 +1109,13 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 	result.totals.piCostUsd = result.totals.usage.cost + result.totals.summaryUsage.cost;
 	result.totals.costUsd = result.totals.piCostUsd;
 	// ---- billed cost (OpenRouter generation records for every request the proxy saw)
+	let billingLookupMs = 0;
 	if (proxy && ctx.models.billing && billingUpstream) {
 		const key = ctx.key ?? "";
 		const ids = proxy.records.flatMap((r) => (r.generationId ? [r.generationId] : []));
+		const billingStarted = Date.now();
 		const lookup = await lookupGenerations(ids, openRouterGenerations(key, billingUpstream));
+		billingLookupMs = Date.now() - billingStarted;
 		const billing = buildBilling(proxy.records, lookup, collector.steps, ctx.models.billing.provider);
 		writeJson(join(unitDir, "billing.json"), billing);
 		const { rows: _rows, ...summary } = billing;
@@ -977,7 +1134,17 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 		if (billing.offPin.length) invalid.push(`${billing.offPin.length} request(s) served by another provider than the pinned ${ctx.models.billing.provider} (${Object.keys(billing.providers).join(", ")})`);
 		if (billing.noProvider.length) warnings.push(`${billing.noProvider.length} generation(s) came back with no provider name: the provider pin was not checked on them`);
 		if (Object.keys(billing.endpoints).length > 1) warnings.push(`generations came from ${Object.keys(billing.endpoints).length} endpoints (${Object.keys(billing.endpoints).join(", ")}): the quantization may have changed within the unit`);
-		if (!billing.complete) warnings.push(`billing incomplete: ${billing.missing.length} of ${billing.withGenerationId} generation(s) not found on OpenRouter; costUsd counts only those found`);
+		if (!billing.complete) {
+			const missingFrac = billing.withGenerationId > 0 ? billing.missing.length / billing.withGenerationId : 0;
+			const fracLabel = `${(missingFrac * 100).toFixed(1)}%`;
+			if (missingFrac > 0.15) {
+				warnings.push(`billing incomplete (>15% missing, cost comparison flagged): ${billing.missing.length} of ${billing.withGenerationId} (${fracLabel}) generation(s) not found on OpenRouter; costUsd counts only those found`);
+			} else if (missingFrac > 0.05) {
+				warnings.push(`billing incomplete (>5% missing): ${billing.missing.length} of ${billing.withGenerationId} (${fracLabel}) generation(s) not found on OpenRouter; costUsd counts only those found`);
+			} else {
+				warnings.push(`billing incomplete: ${billing.missing.length} of ${billing.withGenerationId} generation(s) not found on OpenRouter; costUsd counts only those found`);
+			}
+		}
 		if (billing.requests > billing.withGenerationId) warnings.push(`${billing.requests - billing.withGenerationId} request(s) through the proxy had no generation id (failed before a response)`);
 	}
 	if (result.sessionFile) {
@@ -998,7 +1165,12 @@ export async function runUnit(ctx: RunContext, arm: ArmConfig, session: Session)
 	result.steps = collector.steps.map(({ assistantTexts: _a, toolCalls, ...rest }) => ({ ...rest, toolCalls: toolCalls.map((c) => ({ name: c.name, resultChars: c.resultChars, isError: c.isError })) }));
 	result.valid = invalid.length === 0;
 	result.endedAt = nowIso();
-	result.wallMs = Date.now() - started;
+	const interactiveWallMs = Object.values(result.totals.byPhase).reduce((acc, p) => acc + p.wallMs, 0);
+	const totalUnitWallMs = Date.now() - started;
+	result.interactiveWallMs = interactiveWallMs;
+	result.billingLookupMs = billingLookupMs;
+	result.totalUnitWallMs = totalUnitWallMs;
+	result.wallMs = totalUnitWallMs;
 	log({ t: Date.now(), bench: "unit-end", valid: result.valid, invalidReasons: invalid, warnings });
 	await new Promise<void>((resolve) => events.end(resolve));
 	writeJson(join(unitDir, "result.json"), result);

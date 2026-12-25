@@ -155,7 +155,7 @@ test("builds (minor): .git is in the tree hash but what git rewrites alone; the 
 	const { buildTrees, gateStanding } = await import("../src/summarize.ts");
 	const dir = mkdtempSync(join(tmpdir(), "bench-tree-"));
 	try {
-		const git = (...a: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { encoding: "utf8" });
+		const git = (...a: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...a], { encoding: "utf8" });
 		git("init", "-q");
 		writeFileSync(join(dir, "a.js"), "1\n");
 		git("add", "a.js");
@@ -212,7 +212,7 @@ for (const [mode, bwrap] of [
 		const sub = join(base, "sub");
 		const marker = join(tmpdir(), `bench-safegit-ran-${process.pid}`);
 		try {
-			const git = (d: string, ...a: string[]) => execFileSync("git", ["-C", d, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "protocol.file.allow=always", ...a], { encoding: "utf8" });
+			const git = (d: string, ...a: string[]) => execFileSync("git", ["-C", d, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "protocol.file.allow=always", ...a], { encoding: "utf8" });
 			// A submodule whose own config names a filter: git status would run it inside the submodule's work tree.
 			mkdirSync(sub);
 			git(sub, "init", "-q");

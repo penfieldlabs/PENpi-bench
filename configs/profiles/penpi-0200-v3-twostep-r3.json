@@ -1,0 +1,45 @@
+{
+	"name": "penpi-0200-v3-twostep-r3",
+	"description": "PENpi v0.11.1 vs. stock Pi v1.10.0 on n=20 held-out v3-twostep-r3 (two-step pointer + staged n-th-of-six facts with strict full-read / verbatim-run exposure prompts, active plant/replant exposure enforcement, and maxVoidFacts: 0) with calibrated matched pre/post replant filler lengths (34 pre-replant + 42 post-replant = 76 filler steps, clearing pre>=2, post>=3, and total>=5 across all 20 modeled held-out sessions at 1.0/0.9/0.85 scales).",
+	"paid": true,
+	"models": "configs/models.openrouter-deepseek-pearl-research-fp4.json",
+	"arms": "configs/arms-0200.json",
+	"armIds": [
+		"stock",
+		"candidate"
+	],
+	"sessions": "all",
+	"agents": {
+		"stock": {
+			"commit": "23b38e60d3506a7fefc2b31db65e680f4d7a8350",
+			"note": "upstream Pi v1.10.0, the commit PENpi v0.11.1 is based on",
+			"build": {
+				"kind": "pi-release",
+				"version": "1.10.0"
+			}
+		},
+		"candidate": {
+			"commit": "bdc24d3b2be5b9ce5848386b0cca1bdaa9a2b7cb",
+			"note": "PENpi v0.11.1 release commit",
+			"build": {
+				"kind": "git"
+			}
+		}
+	},
+	"decision": "configs/decision-0200-v3-twostep-r3.json",
+	"decisionSha256": "619a3043b706797315830d0498ba008ddea1883b2439d5802445c42ff7501852",
+	"taskset": {
+		"path": "taskset/taskset-v3-twostep-r3-0200-heldout.json",
+		"sha256": "44c072df70c2d0fdae52f41cddeda65d24bd8c7b4e08dd16693d71d57be0c9bc"
+	},
+	"engine": {
+		"sha256": null,
+		"note": "Candidate uses its build's built-in engine-only.ts entry."
+	},
+	"fixedPreReplantSteps": 34,
+	"fixedPostReplantSteps": 42,
+	"minFillerEvents": 5,
+	"enforcePlantExposure": true,
+	"concurrency": 2,
+	"orderSeed": "penpi-0.2.0-v3-twostep-r3-heldout"
+}

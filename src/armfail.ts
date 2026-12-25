@@ -63,6 +63,7 @@ export const CONSEQUENCE_REASONS: Array<[string, RegExp]> = [
 	["model calls failing", /^model calls failing: /],
 	["unit time limit", /^unit over its time limit: /],
 	["replant target missed", /^only \d+ (cuts|compactions) before the replant \(needs \d+\)$/],
+	["post-replant target missed", /^only \d+ (cuts|compactions) after the replant \(needs \d+\)$/],
 	["replanted messages still in view", /^replanted messages still in the raw window before the probes/],
 ];
 
@@ -187,6 +188,88 @@ export async function runFiller<S>(opts: {
 	if ((opts.fixedSteps !== undefined ? stepsRun < opts.fixedSteps : opts.events() < opts.target) && failed >= limit)
 		return { stepsRun, stoppedBy: guardReason(failed, opts.engineArm) };
 	return { stepsRun };
+}
+
+/**
+ * Execute pre-replant and post-replant filler phases with optional matched fixed step counts so stock and candidate
+ * execute identical lengths across both phases while still checking `replantAfterEvents` before replanting.
+ */
+export async function runReplantFiller<S>(opts: {
+	steps: S[];
+	target: number;
+	replantAfterEvents: number;
+	minPostEvents?: number;
+	events: () => number;
+	failures: () => number;
+	run: (step: S) => Promise<void>;
+	onReplant: (atEvents: number, preStepsRun: number) => Promise<void>;
+	limit?: number;
+	engineArm: boolean;
+	fixedPreSteps?: number;
+	fixedPostSteps?: number;
+}): Promise<{
+	preStepsRun: number;
+	postStepsRun: number;
+	stepsRun: number;
+	preEvents: number;
+	postEvents: number;
+	replanted: boolean;
+	replantShortfall?: string;
+	stoppedBy?: string;
+}> {
+	const pre = await runFiller({
+		steps: opts.steps,
+		target: Math.min(opts.replantAfterEvents, opts.target),
+		events: opts.events,
+		failures: opts.failures,
+		run: opts.run,
+		limit: opts.limit,
+		engineArm: opts.engineArm,
+		fixedSteps: opts.fixedPreSteps,
+	});
+	const atEvents = opts.events();
+	if (pre.stoppedBy) {
+		return { preStepsRun: pre.stepsRun, postStepsRun: 0, stepsRun: pre.stepsRun, preEvents: atEvents, postEvents: 0, replanted: false, stoppedBy: pre.stoppedBy };
+	}
+	if (atEvents < opts.replantAfterEvents) {
+		return {
+			preStepsRun: pre.stepsRun,
+			postStepsRun: 0,
+			stepsRun: pre.stepsRun,
+			preEvents: atEvents,
+			postEvents: 0,
+			replanted: false,
+			replantShortfall: `only ${atEvents} ${opts.engineArm ? "cuts" : "compactions"} before the replant (needs ${opts.replantAfterEvents})`,
+		};
+	}
+	await opts.onReplant(atEvents, pre.stepsRun);
+	const post = await runFiller({
+		steps: opts.steps.slice(pre.stepsRun),
+		target: opts.target,
+		events: opts.events,
+		failures: opts.failures,
+		run: opts.run,
+		limit: opts.limit,
+		engineArm: opts.engineArm,
+		fixedSteps: opts.fixedPostSteps,
+	});
+	const endEvents = opts.events();
+	const postEvents = Math.max(0, endEvents - atEvents);
+	const minPost = opts.minPostEvents ?? (opts.replantAfterEvents > 0 ? Math.max(0, opts.target - opts.replantAfterEvents) : 0);
+	const postShortfall =
+		!post.stoppedBy && minPost > 0 && postEvents < minPost
+			? `only ${postEvents} ${opts.engineArm ? "cuts" : "compactions"} after the replant (needs ${minPost})`
+			: undefined;
+	return {
+		preStepsRun: pre.stepsRun,
+		postStepsRun: post.stepsRun,
+		stepsRun: pre.stepsRun + post.stepsRun,
+		preEvents: atEvents,
+		postEvents,
+		replanted: true,
+		...(postShortfall ? { replantShortfall: postShortfall } : {}),
+		...(post.stoppedBy ? { stoppedBy: post.stoppedBy } : {}),
+	};
 }
 
 /** A probe that never ran because of an arm failure: a miss (fact) or a failure, every rule broken (task). */

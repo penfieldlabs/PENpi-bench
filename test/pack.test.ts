@@ -90,14 +90,86 @@ test("redactText counts replacements per rule and only in the named file", () =>
 	assert.deepEqual(redactText("b", "x", rules), { text: "x", counts: [0] });
 });
 
-test("runFiles: the run's stored summaries and readings are packed; a fix branch's re-readings and probes.jsonl are not", () => {
+test("runFiles: the run's stored summaries, readings, probes.jsonl, and attempt-ledger.json are packed; fix-branch re-readings and report.md are not", () => {
 	const root = mkdtempSync(join(tmpdir(), "pack-"));
 	try {
 		const run = makeRun(root, { t: 2, text: "x" });
-		for (const f of ["summary.md", "summary.json", "summary-v1.md", "summary-v1.json", "summary-v2.md", "summary-v4.md", "summary-v4.json", "summary-restated-2.md", "R5-note.md", "summary-fixes1.md", "summary-v1-fixes1.json", "lib-reread-fixes1.md", "scan-fixes1.json", "probes.jsonl", "report.md"])
+		for (const f of ["summary.md", "summary.json", "summary-v1.md", "summary-v1.json", "summary-v2.md", "summary-v4.md", "summary-v4.json", "summary-restated-2.md", "R5-note.md", "summary-fixes1.md", "summary-v1-fixes1.json", "lib-reread-fixes1.md", "scan-fixes1.json", "probes.jsonl", "attempt-ledger.json", "report.md"])
 			writeFileSync(join(run, f), "x\n");
 		const names = runFiles(run).map((f) => f.slice(run.length + 1)).filter((f) => !f.startsWith("units/"));
-		assert.deepEqual(names.sort(), ["R5-note.md", "run.json", "summary-restated-2.md", "summary-v1.json", "summary-v1.md", "summary-v2.md", "summary-v4.json", "summary-v4.md", "summary.json", "summary.md"]);
+		assert.deepEqual(names.sort(), ["R5-note.md", "attempt-ledger.json", "probes.jsonl", "run.json", "summary-restated-2.md", "summary-v1.json", "summary-v1.md", "summary-v2.md", "summary-v4.json", "summary-v4.md", "summary.json", "summary.md"]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("supplements: history/ and sibling archive dirs are allowlisted, scrubbed, hashed, and recorded in SCRUB.json", () => {
+	const root = mkdtempSync(join(tmpdir(), "pack-sup-"));
+	try {
+		const hist = join(root, "r2", "history", "pre-resume-2026-12-24");
+		mkdirSync(hist, { recursive: true });
+		writeFileSync(join(hist, "summary.md"), `# Stale summary\nPath: ${USER_HOME}/PENpi-bench/runs/r2\n`);
+		writeFileSync(join(hist, "summary-at-abort-1.json"), JSON.stringify({ aborted: true, dir: `${USER_HOME}/PENpi-bench/runs/r2` }));
+		writeFileSync(join(hist, "probes.jsonl"), `${JSON.stringify({ arm: "stock", probe: "q01" })}\n`);
+		writeFileSync(join(hist, "ignored.tmp"), "must not be packed\n");
+
+		const archUnit = join(root, "r2-archive", "stock", "s05");
+		mkdirSync(join(archUnit, "sessions"), { recursive: true });
+		mkdirSync(join(archUnit, "agent"), { recursive: true });
+		writeFileSync(join(archUnit, "result.json"), JSON.stringify({ unitId: "r2.stock.s05", valid: false, invalidReasons: ["403"] }));
+		writeFileSync(join(archUnit, "launch.json"), JSON.stringify({ env: { PATH: `${USER_HOME}/.local/bin:/usr/bin` } }));
+		writeFileSync(join(archUnit, "sessions", "s.jsonl"), `${JSON.stringify({ type: "session", id: "x" })}\n`);
+		writeFileSync(join(archUnit, "agent", "auth.json"), "{}\n");
+		writeFileSync(join(archUnit, "tool-shell.sh"), "#!/bin/sh\n# excluded\n");
+
+		// Unmapped home path in supplement stops the pack.
+		const unmapped = packRuns({
+			runs: [],
+			supplements: [
+				{ path: join(root, "r2", "history"), dest: "r2/history" },
+				{ path: join(root, "r2-archive"), dest: "r2-archive" },
+			],
+			out: join(root, "o1"),
+			name: "sup-data",
+			map: [],
+			forbid: [],
+			user: USER,
+		});
+		assert.equal(unmapped.ok, false);
+		assert.ok(unmapped.findings.some((f) => f.file.startsWith("r2/history/") && f.what === "forbidden: user name"));
+
+		// Mapped + filePattern redaction packs cleanly and omits non-allowlisted files.
+		const ok = packRuns({
+			runs: [],
+			supplements: [
+				{ path: join(root, "r2", "history"), dest: "r2/history" },
+				{ path: join(root, "r2-archive"), dest: "r2-archive" },
+			],
+			out: join(root, "o2"),
+			name: "sup-data",
+			map: [
+				[`${USER_HOME}/PENpi-bench/runs`, "$RUNS"],
+				[`${USER_HOME}/.local/bin`, "$LOCAL_BIN"],
+			],
+			forbid: [],
+			user: USER,
+			redact: [{ file: "*", filePattern: "launch\\.json$", find: "$LOCAL_BIN:", reason: "inherited host PATH entry" }],
+		});
+		assert.equal(ok.ok, true, JSON.stringify(ok.findings));
+		const x = join(root, "x");
+		mkdirSync(x);
+		execFileSync("tar", ["-xzf", (ok as { tarball: string }).tarball, "-C", x]);
+		const sums = readFileSync(join(x, "sup-data", "SHA256SUMS"), "utf8");
+		assert.ok(sums.includes("  r2/history/pre-resume-2026-12-24/summary.md\n"));
+		assert.ok(sums.includes("  r2/history/pre-resume-2026-12-24/probes.jsonl\n"));
+		assert.ok(sums.includes("  r2-archive/stock/s05/result.json\n"));
+		assert.ok(sums.includes("  r2-archive/stock/s05/agent/auth.json\n"));
+		assert.ok(!sums.includes("ignored.tmp"));
+		assert.ok(!sums.includes("tool-shell.sh"));
+		const launch = readFileSync(join(x, "sup-data", "r2-archive", "stock", "s05", "launch.json"), "utf8");
+		assert.ok(launch.includes("[redacted: inherited host PATH entry]"));
+		const scrub = JSON.parse(readFileSync(join(x, "sup-data", "SCRUB.json"), "utf8"));
+		assert.equal(scrub.supplements.length, 2);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

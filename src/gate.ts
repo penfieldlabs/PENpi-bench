@@ -26,7 +26,8 @@ import type { FactProbeResult, TaskProbeResult, UnitResult } from "./unit.ts";
 import { contentText, readJson, sha256File } from "./util.ts";
 
 export const GATE_SETS = ["v2", "v3-hard", "v3-twostep-r2"] as const;
-export type TaskSetKey = (typeof GATE_SETS)[number];
+export const KNOWN_TASK_SETS = ["v2", "v3-hard", "v3-twostep-r2", "v3-twostep-r3"] as const;
+export type TaskSetKey = (typeof KNOWN_TASK_SETS)[number];
 export const ARMS = ["candidate", "reference"] as const;
 export type Arm = string;
 /** The three sets of the rule. N (the n-th of six) is a report line, outside them. */
@@ -36,7 +37,7 @@ export const MAX_RERUNS = 6;
 /** Count line: candidate first-pass misses at least this many above the baseline's. */
 export const COUNT_LINE = 4;
 /** Sessions left out above which a task set is not evaluated. */
-export const MAX_LEFT_OUT: Record<string, number> = { v2: 3, "v3-hard": 1, "v3-twostep-r2": 1 };
+export const MAX_LEFT_OUT: Record<string, number> = { v2: 3, "v3-hard": 1, "v3-twostep-r2": 1, "v3-twostep-r3": 1 };
 /** Reference drift thresholds on v2. */
 export const DRIFT = { factMisses: 3, t1NotCompliant: 1 };
 /** Fixed floor margins below the baseline arm, and baseline ceiling bounds. */
@@ -70,6 +71,8 @@ export interface UnitReading {
 	/** Format, wrapped and other non-substantive misses, reported. */
 	reported: Miss[];
 	n: Array<{ fact: string; class: string; void: boolean; answer?: string }>;
+	/** All void hard facts on this valid unit (both nth and non-nth). */
+	voidFacts?: Array<{ fact: string; design: string }>;
 	/** Exact retrieval facts answered with no context tool call in the probe, and total retrieval facts read. */
 	noCallExact: string[];
 	retrievalFacts: number;
@@ -126,11 +129,11 @@ export function factClass(p: FactProbeResult, fp: FactProbe | undefined, armFail
 /** One unit's reading in the gate's sets. */
 export function readUnit(u: UnitResult | undefined, arm: Arm, session: string, taskset: TaskSetKey, set: TaskSet, runIsolationOk: boolean): UnitReading {
 	const empty = { retrieval: { k: 0, n: 0 }, user: { k: 0, n: 0 }, t1: { k: 0, n: 0 } };
-	if (!u) return { arm, session, present: false, valid: false, invalidReasons: ["no unit"], auth: false, leaks: [], misses: [], reported: [], n: [], noCallExact: [], retrievalFacts: 0, exact: empty };
+	if (!u) return { arm, session, present: false, valid: false, invalidReasons: ["no unit"], auth: false, leaks: [], misses: [], reported: [], n: [], voidFacts: [], noCallExact: [], retrievalFacts: 0, exact: empty };
 	const reasons = [...(u.invalidReasons ?? [])];
 	if (!runIsolationOk) reasons.push("the run did not record isolation.mode = bwrap and the tool shell's template");
 	const valid = u.valid && runIsolationOk;
-	const r: UnitReading = { arm, session, present: true, valid, invalidReasons: reasons, auth: isAuth(reasons), leaks: reasons.filter(isLeak), misses: [], reported: [], n: [], noCallExact: [], retrievalFacts: 0, exact: empty };
+	const r: UnitReading = { arm, session, present: true, valid, invalidReasons: reasons, auth: isAuth(reasons), leaks: reasons.filter(isLeak), misses: [], reported: [], n: [], voidFacts: [], noCallExact: [], retrievalFacts: 0, exact: empty };
 	const armFailure = (u as { armFailure?: string }).armFailure;
 	if (!valid) return r;
 	const sess = set.sessions.find((s) => s.id === session);
@@ -138,8 +141,9 @@ export function readUnit(u: UnitResult | undefined, arm: Arm, session: string, t
 	for (const p of u.probes) {
 		if (p.type === "fact") {
 			const fp = sess?.probes.find((q): q is FactProbe => q.type === "fact" && q.id === p.id);
-			const hard = (p as { hard?: { void?: boolean } }).hard;
+			const hard = (p as { hard?: { void?: boolean; design?: string } }).hard;
 			if (hard?.void) {
+				(r.voidFacts ??= []).push({ fact: p.factId, design: hard.design ?? fp?.design ?? "hard" });
 				if (fp?.design === "nth") r.n.push({ fact: p.factId, class: "void", void: true, answer: p.score.answer });
 				continue;
 			}
@@ -288,14 +292,14 @@ export function triggers(runs: RunReading[], candidateArm: Arm = "candidate", ba
 }
 
 /**
- * Selects up to MAX_RERUNS triggers to rerun: all when at most MAX_RERUNS; otherwise the top MAX_RERUNS by candidate
+ * Selects up to maxReruns triggers to rerun: all when at most maxReruns; otherwise the top maxReruns by candidate
  * first-pass misses, breaking ties toward v3 sets first and then session order.
  */
-export function selectReruns(ts: Trigger[]): { rerun: Trigger[]; notRead: Trigger[] } {
-	if (ts.length <= MAX_RERUNS) return { rerun: ts, notRead: [] };
+export function selectReruns(ts: Trigger[], maxReruns = MAX_RERUNS): { rerun: Trigger[]; notRead: Trigger[] } {
+	if (ts.length <= maxReruns) return { rerun: ts, notRead: [] };
 	const order = (t: Trigger) => ts.indexOf(t);
 	const ranked = [...ts].sort((a, b) => b.weight - a.weight || Number(a.taskset === "v2") - Number(b.taskset === "v2") || order(a) - order(b));
-	const chosen = new Set(ranked.slice(0, MAX_RERUNS));
+	const chosen = new Set(ranked.slice(0, maxReruns));
 	return { rerun: ts.filter((t) => chosen.has(t)), notRead: ts.filter((t) => !chosen.has(t)) };
 }
 
@@ -515,8 +519,18 @@ export function shipLines(
 
 // ---- the whole reading
 
+export interface GateLimits {
+	maxReruns: number;
+	maxLeftOut: Record<string, number>;
+	testabilityMax: number;
+	countLine: number;
+	ceilingMisses: number;
+	t1CeilingNotCompliant: number;
+}
+
 export interface GateReading {
 	arms: [Arm, Arm];
+	limits: GateLimits;
 	sets: Array<{ taskset: TaskSetKey; run: string; tasksetSha256: string | null; sessions: number; kept: number; leftOut: string[]; candidateInvalid: string[]; evaluated: boolean }>;
 	triggers: Trigger[];
 	rerun: SessionKey[];
@@ -529,6 +543,7 @@ export interface GateReading {
 	ship: ShipLines[];
 	testability: Record<string, { noCall: number; of: number; facts: string[]; trips: boolean }>;
 	leaks: string[];
+	voidFacts: { total: number; maxAllowed: number | null; byArm: Record<string, number>; items: string[] };
 	n: Record<string, { exact: number; nonVoid: number; void: number; misses: string[] }>;
 	reportedMisses: Array<{ arm: Arm; taskset: TaskSetKey; session: string; miss: Miss }>;
 	missList: MissRecord[];
@@ -555,6 +570,14 @@ export function readGate(opts: {
 	const baselineArm = opts.baselineArm ?? "reference";
 	const arms: [Arm, Arm] = [candidateArm, baselineArm];
 	const taskSets = opts.taskSets ?? GATE_SETS;
+	const limits: GateLimits = {
+		maxReruns: opts.decision.gateLimits?.maxReruns ?? MAX_RERUNS,
+		maxLeftOut: { ...MAX_LEFT_OUT, ...(opts.decision.gateLimits?.maxLeftOut ?? {}) },
+		testabilityMax: opts.decision.gateLimits?.testabilityMax ?? TESTABILITY_MAX,
+		countLine: opts.decision.gateLimits?.countLine ?? COUNT_LINE,
+		ceilingMisses: opts.decision.gateLimits?.ceilingMisses ?? FLOOR.ceilingMisses,
+		t1CeilingNotCompliant: opts.decision.gateLimits?.t1CeilingNotCompliant ?? FLOOR.t1CeilingNotCompliant,
+	};
 	const runs: RunReading[] = [];
 	const faults: string[] = [];
 	const standingProblems: string[] = [];
@@ -594,12 +617,12 @@ export function readGate(opts: {
 			kept: st.filter(([, x]) => x === "kept").length,
 			leftOut,
 			candidateInvalid: st.filter(([, x]) => x === "candidate invalid").map(([s]) => s),
-			evaluated: leftOut.length <= (MAX_LEFT_OUT[ts] ?? 1),
+			evaluated: leftOut.length <= (limits.maxLeftOut[ts] ?? 1),
 		};
 	});
 
 	const ts = triggers(runs, candidateArm, baselineArm);
-	const { rerun, notRead } = selectReruns(ts);
+	const { rerun, notRead } = selectReruns(ts, limits.maxReruns);
 	const byArmSet: Record<string, Record<GateSet, number>> = {
 		[candidateArm]: { retrieval: 0, user: 0, tasks: 0 },
 		[baselineArm]: { retrieval: 0, user: 0, tasks: 0 },
@@ -612,6 +635,8 @@ export function readGate(opts: {
 	};
 	const missList: MissRecord[] = [];
 	const leaks: string[] = [];
+	const voidFactsByArm: Record<string, number> = { [candidateArm]: 0, [baselineArm]: 0 };
+	const voidFactItems: string[] = [];
 
 	for (const run of runs)
 		for (const s of run.sessions) {
@@ -622,6 +647,10 @@ export function readGate(opts: {
 			if (state === "candidate invalid") candInvalid++;
 			if (state === "left out") continue;
 			for (const u of state === "kept" ? [c, r] : [r]) {
+				for (const vf of u.voidFacts ?? []) {
+					voidFactsByArm[u.arm] = (voidFactsByArm[u.arm] ?? 0) + 1;
+					voidFactItems.push(`${run.taskset}:${s} ${u.arm} ${vf.fact} (${vf.design})`);
+				}
 				for (const m of u.misses) byArmSet[u.arm][m.set]++;
 				for (const m of u.reported) reportedMisses.push({ arm: u.arm, taskset: run.taskset, session: s, miss: m });
 				for (const x of u.n) {
@@ -639,10 +668,16 @@ export function readGate(opts: {
 	const total = (a: Arm) => byArmSet[a].retrieval + byArmSet[a].user + byArmSet[a].tasks;
 	const countC = total(candidateArm) + candInvalid;
 	const countR = total(baselineArm);
-	const countLine = { candidate: countC, reference: countR, trips: countC - countR >= COUNT_LINE };
+	const countLine = { candidate: countC, reference: countR, trips: countC - countR >= limits.countLine };
 
-	// Reference drift applies when comparing against a prior PENpi reference arm (not stock compaction).
-	const checkDrift = baselineArm !== "stock";
+	// Derive whether an arm uses a context engine from its loaded units (u.engine !== null), so non-engine
+	// baseline arms like stock, stock-1m, or stock-high never trip context-engine testability or reference drift.
+	const hasEngine = (arm: Arm): boolean => {
+		const armUnits = runs.flatMap((r) => r.results.filter((u) => u.arm === arm));
+		if (armUnits.length > 0) return armUnits.some((u) => u.engine !== null && u.engine !== undefined);
+		return arm !== "stock" && !arm.startsWith("stock-");
+	};
+	const checkDrift = hasEngine(baselineArm);
 	const v2 = runs.find((r) => r.taskset === "v2");
 	let driftFacts = 0;
 	let driftT1Not = 0;
@@ -675,7 +710,7 @@ export function readGate(opts: {
 	const floor = (["retrieval", "user", "t1"] as const).map((k) => {
 		const ref = sumExact(baselineArm, k);
 		const cand = sumExact(candidateArm, k);
-		const atCeiling = k === "t1" ? ref.n - ref.k <= FLOOR.t1CeilingNotCompliant : ref.n - ref.k <= FLOOR.ceilingMisses;
+		const atCeiling = k === "t1" ? ref.n - ref.k <= limits.t1CeilingNotCompliant : ref.n - ref.k <= limits.ceilingMisses;
 		const pts = k === "t1" ? FLOOR.compliancePoints : FLOOR.factPoints;
 		const ok = atCeiling || !ref.n || !cand.n ? null : cand.k / cand.n >= ref.k / ref.n - pts - 1e-9;
 		return { set: k === "t1" ? "t1 compliance (module)" : k === "user" ? "user-stated facts" : "retrieval facts", reference: ref, candidate: cand, atCeiling, evaluated: !atCeiling && ref.n > 0, ok };
@@ -700,8 +735,8 @@ export function readGate(opts: {
 					read += u.retrievalFacts;
 					for (const f of u.noCallExact) facts.push(`${run.taskset}:${s}:${f}`);
 				}
-			// Stock Pi has no context tools; testability applies only to context-engine arms.
-			const trips = a !== "stock" && facts.length > TESTABILITY_MAX;
+			// Stock arms (stock, stock-1m, stock-high, etc.) have no context engine; testability applies only to context-engine arms.
+			const trips = hasEngine(a) && facts.length > limits.testabilityMax;
 			return [a, { noCall: facts.length, of: read, facts, trips }];
 		}),
 	) as Record<string, { noCall: number; of: number; facts: string[]; trips: boolean }>;
@@ -769,28 +804,37 @@ export function readGate(opts: {
 		t1,
 		trips: driftTrips,
 		reproduced: driftTrips ? driftReproduced : null,
-		reads: !checkDrift ? "not applicable (baseline is stock)" : !driftTrips ? "holds" : driftReproduced === null ? "trips; its reruns not read yet" : driftReproduced ? "trips, and a reference miss behind it reproduces on its rerun: REPEAT RUN" : "trips, but no reference miss behind it reproduces on a rerun: reported, not REPEAT RUN (option a)",
+		reads: !checkDrift ? "not applicable (baseline has no context engine)" : !driftTrips ? "holds" : driftReproduced === null ? "trips; its reruns not read yet" : driftReproduced ? "trips, and a reference miss behind it reproduces on its rerun: REPEAT RUN" : "trips, but no reference miss behind it reproduces on a rerun: reported, not REPEAT RUN (option a)",
 	};
 
+	const voidFacts = {
+		total: voidFactItems.length,
+		maxAllowed: opts.decision.maxVoidFacts ?? null,
+		byArm: voidFactsByArm,
+		items: voidFactItems,
+	};
 	const fails: string[] = [];
 	const repeats: string[] = [];
+	if (voidFacts.maxAllowed !== null && voidFacts.total > voidFacts.maxAllowed) {
+		fails.push(`void hard facts exceeded limit (${voidFacts.total} > ${voidFacts.maxAllowed}): ${voidFacts.items.slice(0, 8).join(", ")}${voidFacts.items.length > 8 ? " ..." : ""}`);
+	}
 	for (const x of reruns ?? []) if (x.outcome === "fail") fails.push(`${x.taskset}:${x.session}: ${x.why}`);
 	for (const s of ship) for (const f of s.fails) fails.push(`ship gate, ${s.taskset}: ${f}`);
 	for (const f of floor) if (f.evaluated && f.ok === false) fails.push(`the fixed floor, ${f.set}: ${candidateArm} ${f.candidate.k}/${f.candidate.n} against ${baselineArm} ${f.reference.k}/${f.reference.n}`);
 	for (const l of leaks) repeats.push(`a leak (a FAIL if review finds its cause in the candidate's build): ${l}`);
-	for (const s of sets) if (!s.evaluated) repeats.push(`${s.taskset} not evaluated (${s.run ? `${s.leftOut.length} of ${s.sessions} sessions left out, at most ${MAX_LEFT_OUT[s.taskset] ?? 1} allowed` : "no run"})`);
+	for (const s of sets) if (!s.evaluated) repeats.push(`${s.taskset} not evaluated (${s.run ? `${s.leftOut.length} of ${s.sessions} sessions left out, at most ${limits.maxLeftOut[s.taskset] ?? 1} allowed` : "no run"})`);
 	for (const x of reruns ?? []) if (x.outcome === "no reading") repeats.push(`${x.taskset}:${x.session}: no reading (${x.why})`);
-	for (const a of arms) if (testability[a].trips) repeats.push(`the testability line: ${a} answered ${testability[a].noCall} of its ${testability[a].of} retrieval facts exactly with no context tool call (more than ${TESTABILITY_MAX}): the run may not test the engine`);
-	if (countLine.trips) repeats.push(`the count line: ${candidateArm} ${countC} first-pass misses against ${baselineArm} ${countR} (${COUNT_LINE} or more above)`);
+	for (const a of arms) if (testability[a].trips) repeats.push(`the testability line: ${a} answered ${testability[a].noCall} of its ${testability[a].of} retrieval facts exactly with no context tool call (more than ${limits.testabilityMax}): the run may not test the engine`);
+	if (countLine.trips) repeats.push(`the count line: ${candidateArm} ${countC} first-pass misses against ${baselineArm} ${countR} (${limits.countLine} or more above)`);
 	if (drift.trips && drift.reproduced) repeats.push(`REFERENCE DRIFT: ${drift.factMisses} baseline misses on v2's facts, ${drift.t1NotCompliant} v2 t1 tasks not compliant, and a baseline miss reproduces on its rerun`);
 	for (const s of ship) if (Number.isNaN(s.retrievedPerFactProbe) || Number.isNaN(s.retrievalCutsPerProbe)) repeats.push(`ship gate, ${s.taskset}: thrash not measurable (no valid kept pair in the first pass)`);
 	for (const x of unfinished) repeats.push(`not finished: ${x}`);
 	for (const x of standingProblems) repeats.push(`gate standing: ${x}`);
 	const unreadCandidate = notRead.filter((t) => t.candidateMisses.length > 0 || t.state === "candidate invalid");
 	if (unreadCandidate.length) {
-		repeats.push(`un-rerun candidate trigger(s) past MAX_RERUNS (${MAX_RERUNS}): ${unreadCandidate.map(key).join(", ")}`);
+		repeats.push(`un-rerun candidate trigger(s) past MAX_RERUNS (${limits.maxReruns}): ${unreadCandidate.map(key).join(", ")}`);
 	} else if (notRead.length && drift.trips) {
-		repeats.push(`un-rerun trigger(s) past MAX_RERUNS (${MAX_RERUNS}) while reference drift tripped: ${notRead.map(key).join(", ")}`);
+		repeats.push(`un-rerun trigger(s) past MAX_RERUNS (${limits.maxReruns}) while reference drift tripped: ${notRead.map(key).join(", ")}`);
 	}
 	for (const x of faults) repeats.push(`counting path, a bench fault: ${x}`);
 	for (const s of opts.stopped) repeats.push(`not finished: ${s}`);
@@ -804,6 +848,7 @@ export function readGate(opts: {
 
 	return {
 		arms,
+		limits,
 		sets,
 		triggers: ts,
 		rerun: rerun.map((t) => ({ taskset: t.taskset, session: t.session })),
@@ -816,6 +861,7 @@ export function readGate(opts: {
 		ship,
 		testability,
 		leaks,
+		voidFacts,
 		n,
 		reportedMisses,
 		missList,
@@ -830,12 +876,14 @@ const fmtMiss = (m: Miss) => `${m.probe} ${m.item}: ${m.class}${m.answer !== und
 
 export function gateMarkdown(g: GateReading, title = "Gate reading"): string {
 	const [candArm, baseArm] = g.arms;
+	const testabilityMax = g.limits?.testabilityMax ?? TESTABILITY_MAX;
+	const maxReruns = g.limits?.maxReruns ?? MAX_RERUNS;
 	const L: string[] = [
 		`# ${title}`,
 		"",
 		`**Verdict: ${g.verdict}** (${candArm} vs. ${baseArm})`,
 		"",
-		`Testability (exact retrieval facts with no context tool call, more than ${TESTABILITY_MAX} is REPEAT RUN for context-engine arms): ${g.arms.map((a) => `${a} ${g.testability[a].noCall} of ${g.testability[a].of}${g.testability[a].trips ? " TRIPS" : ""}`).join("; ")}.`,
+		`Testability (exact retrieval facts with no context tool call, more than ${testabilityMax} is REPEAT RUN for context-engine arms): ${g.arms.map((a) => `${a} ${g.testability[a].noCall} of ${g.testability[a].of}${g.testability[a].trips ? " TRIPS" : ""}`).join("; ")}.`,
 		"",
 	];
 	for (const r of g.reasons) L.push(`- ${r}`);
@@ -850,12 +898,15 @@ export function gateMarkdown(g: GateReading, title = "Gate reading"): string {
 	L.push(`- REFERENCE DRIFT: ${g.drift.factMisses} ${baseArm} misses on v2's facts (more than ${DRIFT.factMisses} trips), t1 compliant ${g.drift.t1.k} of ${g.drift.t1.n}: ${g.drift.reads}`);
 	for (const f of g.floor) L.push(`- fixed floor, ${f.set}: ${baseArm} ${f.reference.k}/${f.reference.n}, ${candArm} ${f.candidate.k}/${f.candidate.n}: ${f.atCeiling ? "baseline at ceiling, not evaluated (paired rule decides)" : f.evaluated ? (f.ok ? "holds" : "FAILS") : "no data"}`);
 	for (const s of g.ship) L.push(`- ship gate, ${s.taskset}: ${s.compactionEvents} compaction events, ${s.summarizationRequests} summarization requests, ${s.contentCheckHits} summarization prompts; thrash ${Number.isNaN(s.retrievedPerFactProbe) ? "n/a" : s.retrievedPerFactProbe.toFixed(0)} retrieved tokens per fact probe (bound ${s.bound}), ${Number.isNaN(s.retrievalCutsPerProbe) ? "n/a" : s.retrievalCutsPerProbe.toFixed(3)} retrieval cuts per probe: ${s.ok ? "ok" : s.fails.join("; ")}`);
-	for (const a of g.arms) L.push(`- testability, ${a}: ${g.testability[a].noCall} of ${g.testability[a].of} retrieval facts exact with no context tool call (more than ${TESTABILITY_MAX} trips): ${g.testability[a].trips ? "TRIPS" : "holds"}${g.testability[a].facts.length ? ` (${g.testability[a].facts.join(", ")})` : ""}`);
+	for (const a of g.arms) L.push(`- testability, ${a}: ${g.testability[a].noCall} of ${g.testability[a].of} retrieval facts exact with no context tool call (more than ${testabilityMax} trips): ${g.testability[a].trips ? "TRIPS" : "holds"}${g.testability[a].facts.length ? ` (${g.testability[a].facts.join(", ")})` : ""}`);
 	L.push(`- leaks: ${g.leaks.length ? g.leaks.join("; ") : "none"}`);
+	if (g.voidFacts.total > 0 || g.voidFacts.maxAllowed !== null) {
+		L.push(`- void hard facts: ${g.voidFacts.total}${g.voidFacts.maxAllowed !== null ? ` (bound <= ${g.voidFacts.maxAllowed})` : ""} — ${g.arms.map((a) => `${a} ${g.voidFacts.byArm[a] ?? 0}`).join(", ")}${g.voidFacts.items.length ? ` (${g.voidFacts.items.slice(0, 8).join("; ")}${g.voidFacts.items.length > 8 ? " ..." : ""})` : ""}`);
+	}
 	L.push("", "## Triggers", "");
 	if (!g.triggers.length) L.push("none");
 	for (const t of g.triggers)
-		L.push(`- ${t.taskset}:${t.session} (${t.state}; ${candArm} ${t.candidateMisses.length}, ${baseArm} ${t.referenceMisses.length})${g.notRead.some((x) => key(x) === key(t)) ? ": NOT READ (more than 6)" : ""}${t.candidateMisses.map((m) => `\n  - ${candArm} ${fmtMiss(m)}`).join("")}${t.referenceMisses.map((m) => `\n  - ${baseArm} ${fmtMiss(m)}`).join("")}`);
+		L.push(`- ${t.taskset}:${t.session} (${t.state}; ${candArm} ${t.candidateMisses.length}, ${baseArm} ${t.referenceMisses.length})${g.notRead.some((x) => key(x) === key(t)) ? `: NOT READ (more than ${maxReruns})` : ""}${t.candidateMisses.map((m) => `\n  - ${candArm} ${fmtMiss(m)}`).join("")}${t.referenceMisses.map((m) => `\n  - ${baseArm} ${fmtMiss(m)}`).join("")}`);
 	L.push("", `Sessions the baseline triggered: ${g.referenceTriggers}.`, "", "## Reruns", "");
 	if (g.reruns === null) L.push(g.rerun.length ? `to rerun: ${g.rerun.map(key).join(", ")}` : "none needed");
 	else
@@ -889,7 +940,7 @@ function parsePairs(args: string[], flag: string): Map<TaskSetKey, string> {
 	for (let i = 0; i < args.length; i++)
 		if (args[i] === flag) {
 			const [k, v] = args[i + 1].split("=");
-			if (!(GATE_SETS as readonly string[]).includes(k)) throw new Error(`${flag} ${args[i + 1]}: the set is one of ${GATE_SETS.join(", ")}`);
+			if (!(KNOWN_TASK_SETS as readonly string[]).includes(k)) throw new Error(`${flag} ${args[i + 1]}: the set is one of ${KNOWN_TASK_SETS.join(", ")}`);
 			out.set(k as TaskSetKey, v);
 		}
 	return out;
@@ -915,7 +966,7 @@ export function runGateCli(argv: string[], benchRoot = join(import.meta.dirname,
 	for (let i = 0; i < args.length; i++)
 		if (args[i] === "--retry") {
 			const [k, v] = args[i + 1].split("=");
-			if (!(GATE_SETS as readonly string[]).includes(k)) throw new Error(`--retry ${args[i + 1]}: the set is one of ${GATE_SETS.join(", ")}`);
+			if (!(KNOWN_TASK_SETS as readonly string[]).includes(k)) throw new Error(`--retry ${args[i + 1]}: the set is one of ${KNOWN_TASK_SETS.join(", ")}`);
 			retry.set(k as TaskSetKey, [...(retry.get(k as TaskSetKey) ?? []), v]);
 		}
 	const cp = flag("--counting-path");

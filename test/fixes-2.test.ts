@@ -215,7 +215,7 @@ test("R5: a build record names its commit and the hash of the whole built tree; 
 		git("init", "-q");
 		writeFileSync(join(dir, "a.js"), "export const a = 1;\n");
 		git("add", "a.js");
-		git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "a");
+		git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "a");
 		const commit = git("rev-parse", "HEAD");
 		mkdirSync(join(dir, "dist"));
 		writeFileSync(join(dir, "dist", "cli.js"), "built\n");
@@ -278,7 +278,7 @@ test("R6 (clean): a file marked skip-worktree or assume-unchanged counts as a ch
 		git("init", "-q");
 		writeFileSync(join(dir, "a.json"), "{}\n");
 		git("add", "a.json");
-		git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "a");
+		git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "a");
 		assert.deepEqual(gitState(dir, true)?.changes, []);
 		git("update-index", "--skip-worktree", "a.json");
 		writeFileSync(join(dir, "a.json"), '{"paid": false}\n');
@@ -292,7 +292,7 @@ test("R6 (clean): a file marked skip-worktree or assume-unchanged counts as a ch
 test("a gitlink (submodule) in a checkout counts as a change, so a paid run refuses it (review of results-060)", () => {
 	const base = mkdtempSync(join(tmpdir(), "bench-gitlink-"));
 	try {
-		const git = (d: string, ...args: string[]) => execFileSync("git", ["-C", d, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "protocol.file.allow=always", ...args], { encoding: "utf8" }).trim();
+		const git = (d: string, ...args: string[]) => execFileSync("git", ["-C", d, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "protocol.file.allow=always", ...args], { encoding: "utf8" }).trim();
 		const sub = join(base, "sub"), dir = join(base, "top");
 		mkdirSync(sub);
 		git(sub, "init", "-q");

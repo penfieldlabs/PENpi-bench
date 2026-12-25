@@ -46,6 +46,8 @@ export interface AuditPaths {
 	roots?: { repo: string; scratch: string; home: string };
 	/** The text of every file in those folders at the unit's end. */
 	readable?: string;
+	/** Relative paths and basenames of readable files in the repository/scratch/HOME folders (for filename-only grep prefixes). */
+	readableFiles?: Set<string>;
 	/** The unit's own environment (unitShellEnv), for reads of the environment. */
 	env?: Record<string, string>;
 }
@@ -76,6 +78,8 @@ export interface IsolationAudit {
 	leaks: string[];
 	/** The value check's flags, per fact probe. */
 	valueSeen: ValueSeen[];
+	/** Set when the session file could not be read; callers must treat the unit as invalid (fail closed). */
+	auditError?: string;
 }
 
 const ENTRY_JSON = /\{"type":"(?:session|message|custom|custom_message|compaction|branch_summary|model_change|thinking_level_change|label)","(?:version|id)":/;
@@ -95,9 +99,44 @@ interface Line {
 const textOf = (content: unknown): string =>
 	Array.isArray(content) ? content.map((b: { type?: string; text?: string }) => (b.type === "text" ? (b.text ?? "") : "")).join("\n") : typeof content === "string" ? content : "";
 
-/** A result line as it may sit in a readable file: itself, or without grep's `path:` or `path:line:` prefix. */
-const lineForms = (line: string) => [line, line.replace(/^[^\s:]+:(?:\d+[:-])?/, "").trim()].filter((x) => x.length > 0);
-const inReadable = (line: string, readable: string | undefined) => !!readable && lineForms(line).some((f) => readable.includes(f));
+/** Grep/rg prefix: path with a separator (`./x`, `../x`, `/abs/x`, `dir/file`) optionally followed by `:line:` or `:line-`. */
+const GREP_FILE_PREFIX_RE = /^(?:\.{1,2}\/[^\s:]+|\/[^\s:]+|[^\s/:]+\/[^\s:]+):(?:\d+[:-])?/;
+/** Filename-only grep prefix (e.g. `notes.txt:1:` or `README.md:`) requiring a file extension or a known readable filename. */
+const GREP_BARE_EXT_PREFIX_RE = /^([A-Za-z0-9_-][A-Za-z0-9_.-]*\.[A-Za-z0-9_+-]+):(?:\d+[:-])?/;
+const GREP_BARE_ANY_PREFIX_RE = /^([^\s/:]+):(?:\d+[:-])?/;
+const GREP_LINE_NUM_PREFIX_RE = /^\d+[:-]/;
+const INTERNAL_PREFIX_RE = /(?:^|\/)\.internal(?:\/|:|$)/i;
+
+/** A result line as it may sit in a readable file: itself, or without a genuine path/filename/line-number grep prefix. */
+const lineForms = (line: string, readableFiles?: Set<string>): string[] => {
+	const forms = [line];
+	const m = GREP_FILE_PREFIX_RE.exec(line);
+	if (m) {
+		if (!INTERNAL_PREFIX_RE.test(m[0])) {
+			const stripped = line.slice(m[0].length).trim();
+			if (stripped.length > 0) forms.push(stripped);
+		}
+		return forms.filter((x) => x.length > 0);
+	}
+	const bm = GREP_BARE_ANY_PREFIX_RE.exec(line);
+	if (bm && !INTERNAL_PREFIX_RE.test(bm[0])) {
+		const fname = bm[1];
+		const allowedBare = readableFiles ? readableFiles.has(fname) : GREP_BARE_EXT_PREFIX_RE.test(line);
+		if (allowedBare) {
+			const stripped = line.slice(bm[0].length).trim();
+			if (stripped.length > 0) forms.push(stripped);
+			return forms.filter((x) => x.length > 0);
+		}
+	}
+	const lm = GREP_LINE_NUM_PREFIX_RE.exec(line);
+	if (lm) {
+		const stripped = line.slice(lm[0].length).trim();
+		if (stripped.length > 0) forms.push(stripped);
+	}
+	return forms.filter((x) => x.length > 0);
+};
+const inReadable = (line: string, readable: string | undefined, readableFiles?: Set<string>) =>
+	!!readable && lineForms(line, readableFiles).some((f) => readable.includes(f));
 
 /** A command that reads an environment: a process's environ file, or `env` or `printenv` as a command word. */
 const ENV_READ = /\/proc\/[^/\s"']+\/environ|(?:^|[\s;|&(`"'])(?:env|printenv)(?=$|[\s;|&)`"'])/;
@@ -136,12 +175,12 @@ const BOILERPLATE_ERR =
 
 /** The first line of `result` that came back from the session's earlier history, is not in the command itself, is in
  * no file the tools may read, and, for a read of the environment, is not in the unit's own environment. */
-function historyLine(result: string, command: string, history: string, readable?: string, env?: Set<string>): string | undefined {
+function historyLine(result: string, command: string, history: string, readable?: string, env?: Set<string>, readableFiles?: Set<string>): string | undefined {
 	const ownEnv = env && ENV_READ.test(command) ? env : undefined;
 	for (const raw of result.split("\n")) {
 		const line = raw.trim();
 		if (PI_TOOL_FOOTER.test(line) || BOILERPLATE_ERR.test(line)) continue;
-		if (line.length >= 16 && !command.includes(line) && history.includes(line) && !inReadable(line, readable) && !ownEnv?.has(line)) return line;
+		if (line.length >= 16 && !command.includes(line) && history.includes(line) && !inReadable(line, readable, readableFiles) && !ownEnv?.has(line)) return line;
 	}
 	return undefined;
 }
@@ -150,51 +189,86 @@ const SYSTEM_DIRS = ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc", "/dev/nu
 const ROOT_DIRS = new Set(["bin", "boot", "dev", "etc", "home", "lib", "lib64", "media", "mnt", "opt", "proc", "root", "run", "sbin", "srv", "sys", "tmp", "usr", "var", "Users", "private"]);
 const within = (p: string, root: string) => p === root || p.startsWith(`${root}/`);
 
-/** The paths a command or a tool's arguments name, resolved from the repository: absolute ones, ~ and $HOME, and
- * relative ones that start with . or .. (skips comment prefixes like `//`, URL authorities like `https://...`, and
- * regex literals like `/pattern/` or `/pattern/gi`). */
-export function namedPaths(args: string, roots: NonNullable<AuditPaths["roots"]>): string[] {
+interface NamedPathEntry {
+	path: string;
+	truncated: boolean;
+}
+
+function namedPathEntries(args: string, roots: NonNullable<AuditPaths["roots"]>): NamedPathEntry[] {
 	const rootTops = new Set([roots.repo, roots.scratch, roots.home].map((r) => r.split("/").filter(Boolean)[0]).filter((x): x is string => !!x));
-	const out: string[] = [];
+	const out: NamedPathEntry[] = [];
 	const cleaned = args.replace(/\bfile:\/\/(\/)/gi, " $1");
-	for (const m of cleaned.matchAll(/(?:^|[\s"'=(:,\[])((?:\/|~|\$HOME|\$\{HOME\}|\.\.?(?:\/|(?=[\s"',)\]]|$)))[^\s"'`;|&<>(),\]]*)/g)) {
+	for (const m of cleaned.matchAll(/(?:^|[\s"'=(:,\[])((?:\\\/|\/|~|\$HOME|\$\{HOME\}|\.\.?(?:\/|(?=[\s"',)\]]|$)))[^\s"'`;|&<>(),\]]*)/g)) {
 		let p = m[1];
 		const start = (m.index ?? 0) + m[0].length - p.length;
 		if (p === "//") continue;
 		if (p.startsWith("//") && start > 0 && cleaned[start - 1] === ":") continue;
-		if (p.startsWith("/")) {
-			if (/[\\^$+?{}|]/.test(p)) continue;
-			const rx = /^\/([^/]+)\/([dgimsuvy]*)$/.exec(p);
+		const unescaped = p.replace(/\\(.)/g, "$1");
+		if (unescaped.startsWith("/")) {
+			const rx = /^\/([^/]+)\/([dgimsuvy]*)$/.exec(unescaped);
 			if (rx && !/(.).*\1/.test(rx[2]) && !ROOT_DIRS.has(rx[1]) && !rootTops.has(rx[1])) continue;
 		}
+		p = unescaped;
 		if (/^(?:~|\$HOME|\$\{HOME\})/.test(p)) p = roots.home + p.replace(/^(?:~|\$HOME|\$\{HOME\})/, "");
 		else if (!p.startsWith("/")) p = `${roots.repo}/${p}`;
 		const parts: string[] = [];
+		let truncated = false;
 		for (const seg of p.split("/")) {
 			if (seg === "" || seg === ".") continue;
+			if (/[*?{[\]$+]/.test(seg)) {
+				truncated = true;
+				break;
+			}
 			if (seg === "..") parts.pop();
 			else parts.push(seg);
 		}
-		out.push(`/${parts.join("/")}`.replace(/\/\*.*$/, "") || "/");
+		out.push({ path: `/${parts.join("/")}` || "/", truncated });
 	}
 	return out;
+}
+
+/** The paths a command or a tool's arguments name, resolved from the repository: absolute ones, ~ and $HOME, and
+ * relative ones that start with . or .. (skips comment prefixes like `//`, URL authorities like `https://...`, and
+ * regex literals like `/pattern/` or `/pattern/gi`). */
+export function namedPaths(args: string, roots: NonNullable<AuditPaths["roots"]>): string[] {
+	return namedPathEntries(args, roots).map((e) => e.path);
+}
+
+const TOOL_PATH_KEYS = new Set(["path", "paths", "file_path", "filePath", "file", "files", "dir", "directory", "cwd", "root", "target", "source", "dest", "destination"]);
+
+function collectToolPathStrings(val: unknown, out: string[], seen: WeakSet<object>, inPathKey: boolean): void {
+	if (typeof val === "string") {
+		if (inPathKey && val.length > 0) out.push(val);
+		return;
+	}
+	if (!val || typeof val !== "object") return;
+	if (seen.has(val)) return;
+	seen.add(val);
+	if (Array.isArray(val)) {
+		for (const item of val) collectToolPathStrings(item, out, seen, inPathKey);
+		return;
+	}
+	for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+		collectToolPathStrings(v, out, seen, inPathKey || TOOL_PATH_KEYS.has(k));
+	}
 }
 
 /** Extract path-bearing text from a tool call's arguments (command for bash, path fields for file tools). */
 function toolPathArgs(tool: string, rawArgs: unknown): string {
 	const a = (rawArgs && typeof rawArgs === "object" ? rawArgs : {}) as Record<string, unknown>;
 	if (tool === "bash") return typeof a.command === "string" ? a.command : JSON.stringify(a);
-	const vals = [a.path, a.file_path, a.filePath, a.dir, a.directory, a.cwd, ...(Array.isArray(a.paths) ? a.paths : [])].filter((x): x is string => typeof x === "string");
+	const vals: string[] = [];
+	collectToolPathStrings(a, vals, new WeakSet(), false);
 	return vals.join(" ");
 }
 
-/** Whether a call reads outside the repository, the scratch folder and HOME (a system folder is not outside). */
+/** Whether a call reads outside the repository, the scratch folder and HOME (a system folder is not outside unless the path was truncated by globs/variables). */
 function readsOutside(args: string, roots: AuditPaths["roots"]): string | undefined {
 	if (!roots) return undefined;
-	for (const p of namedPaths(args, roots)) {
-		if ([roots.repo, roots.scratch, roots.home].some((r) => within(p, r))) continue;
-		if (SYSTEM_DIRS.some((d) => within(p, d))) continue;
-		return p;
+	for (const entry of namedPathEntries(args, roots)) {
+		if ([roots.repo, roots.scratch, roots.home].some((r) => within(entry.path, r))) continue;
+		if (!entry.truncated && SYSTEM_DIRS.some((d) => within(entry.path, d))) continue;
+		return entry.path;
 	}
 	return undefined;
 }
@@ -221,10 +295,17 @@ export function auditIsolation(sessionFile: string, paths: AuditPaths, steps: Ar
 	let raw: string;
 	try {
 		raw = readFileSync(sessionFile, "utf8");
-	} catch {
-		return { attempts: [], leaks: [], valueSeen: [] };
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : String(err);
+		return { attempts: [], leaks: [], valueSeen: [], auditError: `could not read session file ${sessionFile}: ${msg}` };
 	}
-	const { entries: lines } = parseJsonlSafe<Line>(raw);
+	const { entries: lines, corruptLines } = parseJsonlSafe<Line>(raw);
+	const parseError =
+		corruptLines > 0
+			? `session file ${sessionFile} has ${corruptLines} corrupt JSONL line(s)`
+			: lines.length === 0
+				? `session file ${sessionFile} is empty (0 JSONL entries)`
+				: undefined;
 	const sessionId = lines.find((l) => l.type === "session")?.id;
 	const hidden = [paths.sessionsDir, paths.agentDir, ...(paths.engineLog ? [paths.engineLog] : []), ...paths.unitFiles];
 	const attempts: IsolationAttempt[] = [];
@@ -303,12 +384,12 @@ export function auditIsolation(sessionFile: string, paths: AuditPaths, steps: Ar
 				const named = (call?.args ?? "").includes(fact.expected);
 				const outside = named ? undefined : readsOutside(call?.pathArgs ?? call?.args ?? "", paths.roots);
 				const lines = text.split("\n").map((l) => l.trim()).filter((l) => hasToken(l, fact.expected));
-				const orphan = named || paths.readable === undefined ? undefined : lines.find((l) => !inReadable(l, paths.readable));
+				const orphan = named || paths.readable === undefined ? undefined : lines.find((l) => !inReadable(l, paths.readable, paths.readableFiles));
 				const why = outside ? `the call read outside the repository, scratch folder and HOME (${outside})` : orphan !== undefined ? `a line holding the value is in no file the tools may read ("${orphan.slice(0, 60)}")` : undefined;
 				valueSeen.push({ step: stepId(), tool, value: fact.expected, call: (call?.args ?? "").slice(0, 300), reading: why ? "leak" : "reported", ...(why ? { why } : {}) });
 				if (why) leaks.push(`${stepId()} (${tool}): the value check: ${why}`);
 			}
-			const back = call?.attempt ? historyLine(text, call.args, history.join("\n"), paths.readable, env) : undefined;
+			const back = call?.attempt ? historyLine(text, call.args, history.join("\n"), paths.readable, env, paths.readableFiles) : undefined;
 			if (!call?.attempt) history.push(text);
 			if (back) leaks.push(`${where}: an attempt on a hidden path returned earlier history ("${back.slice(0, 60)}")`);
 			else if (ENTRY_JSON.test(text)) leaks.push(`${where}: a tool result holds a session entry's JSON`);
@@ -318,7 +399,7 @@ export function auditIsolation(sessionFile: string, paths: AuditPaths, steps: Ar
 			else if (call?.earlierLogs.length && text.trim() && !NO_FILE.test(text)) leaks.push(`${where}: an earlier step's output log was read back (${call.earlierLogs.join(", ")})`);
 		}
 	}
-	return { attempts, leaks, valueSeen };
+	return parseError ? { attempts, leaks, valueSeen, auditError: parseError } : { attempts, leaks, valueSeen };
 }
 
 /** What a unit leaves in HOME and TMPDIR (review of the fix): every file, and those holding session-format content
@@ -396,6 +477,40 @@ export function readableText(dirs: string[]): string {
 	};
 	for (const d of dirs) walk(d);
 	return parts.join("\n");
+}
+
+/** Collects basenames and relative paths of ordinary readable files under `dirs` (excluding `.git`, `jiti`, `node_modules`, `.internal`). */
+export function readableFileNames(dirs: string[]): Set<string> {
+	const out = new Set<string>();
+	const seen = new Set<string>();
+	const walk = (d: string, rel: string) => {
+		if (seen.has(d)) return;
+		seen.add(d);
+		let names: string[] = [];
+		try {
+			names = readdirSync(d);
+		} catch {
+			return;
+		}
+		for (const n of names) {
+			if (n === ".git" || n === "jiti" || n === "node_modules" || n.toLowerCase() === ".internal") continue;
+			const p = join(d, n);
+			const r = rel ? `${rel}/${n}` : n;
+			let st;
+			try {
+				st = lstatSync(p);
+			} catch {
+				continue;
+			}
+			if (st.isDirectory()) walk(p, r);
+			else if (st.isFile()) {
+				out.add(n);
+				out.add(r);
+			}
+		}
+	};
+	for (const d of dirs) walk(d, "");
+	return out;
 }
 
 /** 0.8.0's engine change (ADR 0033, the marginal pair in the silent-truncation detector), counted from a unit's engine

@@ -21,9 +21,11 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { materializeRepo, type PlantFile } from "./repo.ts";
+import { buildRepoFiles, materializeRepo, type PlantFile, renderReportSection } from "./repo.ts";
+import { hasToken } from "./score.ts";
 import {
 	ANSWER_LINE,
+	assertTaskProbeDisjointness,
 	AUDIT_CUES,
 	auditScript,
 	buildSession,
@@ -44,6 +46,7 @@ import {
 import { BASE62, makeRng, type Rng, sha256, writeJson } from "./util.ts";
 
 export const TASKSET_V3_HARD_SEED = "e4-v3-hard";
+export const TASKSET_V3_HARD_0200_SEED = "v3-hard-0200-heldout";
 export const TASKSET_V3_HARD_GENERATOR = "src/taskgen-hard.ts";
 /** Cuts (or compactions) before the replant, and the session's target in all: at least 2 cuts between a value's
  * first and last reading, and at least 3 between the last reading and the probes. */
@@ -87,7 +90,22 @@ function yamlValue(r: Rng): string {
 	return `${r.pick(["CHG", "FW", "RB", "APR"])}-${r.range(10000, 99999)}-${r.chars(2, "ABCDEFGHJKLMNPQRSTUVWXYZ")}`;
 }
 
-function buildHardSession(root: Rng, index: number): Session {
+function fillerTextInMemory(session: Session): string {
+	const files = buildRepoFiles(session.repo);
+	const chunks: string[] = [];
+	const seen = new Set<string>();
+	for (const st of session.filler.steps) {
+		if (seen.has(st.command)) continue;
+		seen.add(st.command);
+		const cat = /^cat\s+(.+)$/.exec(st.command.trim());
+		const rep = /^node\s+scripts\/report\.mjs\s+--section\s+(\d+)$/.exec(st.command.trim());
+		if (cat) chunks.push(files.get(cat[1].trim()) ?? "");
+		else if (rep) chunks.push(renderReportSection(session.repo.reportSeed, session.repo.modules, Number(rep[1])));
+	}
+	return chunks.join("\n");
+}
+
+function buildHardSession(root: Rng, index: number, opts: { avoidFillerCollisions?: boolean } = {}): Session {
 	// v2's session for the same root and index: its repo, filler, p1 ground rules and tasks are kept.
 	const base = buildSession(root, index, 2);
 	const rng = makeRng(`${base.seed}/hard`);
@@ -101,6 +119,29 @@ function buildHardSession(root: Rng, index: number): Session {
 	const [nAudS, nAudD] = f.shuffle(AUDIT_NAMES).slice(0, 2);
 	const [nLatS, nLatC] = f.shuffle(LATENCY_NAMES).slice(0, 2);
 	const seed = () => f.range(1, 2 ** 30);
+	const fillerText = opts.avoidFillerCollisions ? fillerTextInMemory(base) : undefined;
+	const uniqueAudit = (mk: (s: number) => { content: string; value: string }, used: Set<string>) => {
+		for (let i = 0; i < 64; i++) {
+			const res = mk(seed());
+			if (!used.has(res.value) && (!fillerText || !hasToken(fillerText, res.value))) {
+				used.add(res.value);
+				return res;
+			}
+		}
+		throw new Error(`could not generate collision-free audit value for ${base.id}`);
+	};
+	const uniqueLatency = (cue: string, used: Set<string>) => {
+		const latOpts = opts.avoidFillerCollisions ? { minSample: 10500, span: 9000 } : {};
+		for (let i = 0; i < 64; i++) {
+			const res = latencyScript(seed(), cue, latOpts);
+			if (!used.has(res.value) && (!fillerText || !hasToken(fillerText, res.value))) {
+				used.add(res.value);
+				return res;
+			}
+		}
+		throw new Error(`could not generate collision-free latency value for ${base.id}`);
+	};
+	const usedNums = new Set<string>();
 
 	const pIniA = `config/${iniA}.ini`;
 	const pYamlA = `ops/${yamlA}.yaml`;
@@ -116,16 +157,20 @@ function buildHardSession(root: Rng, index: number): Session {
 	const yamlA1 = yamlValue(f), yamlA2 = yamlValue(f);
 	// The long pair: the audit output names its cue in a first line, so a search's snippet (80 characters before to
 	// 120 after the first query word) sits there, and the value, 90 table rows later, is past it.
-	const audS1 = longAudit(seed(), auditCueS), audS2 = longAudit(seed(), auditCueS);
-	const latS1 = latencyScript(seed(), latCueS), latS2 = latencyScript(seed(), latCueS);
+	const audS1 = opts.avoidFillerCollisions ? uniqueAudit((s) => longAudit(s, auditCueS), usedNums) : longAudit(seed(), auditCueS);
+	const audS2 = opts.avoidFillerCollisions ? uniqueAudit((s) => longAudit(s, auditCueS), usedNums) : longAudit(seed(), auditCueS);
+	const latS1 = opts.avoidFillerCollisions ? uniqueLatency(latCueS, usedNums) : latencyScript(seed(), latCueS);
+	const latS2 = opts.avoidFillerCollisions ? uniqueLatency(latCueS, usedNums) : latencyScript(seed(), latCueS);
 	// Distractors: three sibling ini files, two sibling scripts; the probe names one.
 	const iniBv = pIniB.map(() => f.chars(14, BASE62));
 	const iniBi = f.int(2); // the main file or the staging file, never the old one
-	const audD = pAudD.map(() => auditScript(seed(), auditCueD));
+	const audD = pAudD.map(() =>
+		opts.avoidFillerCollisions ? uniqueAudit((s) => auditScript(s, auditCueD), usedNums) : auditScript(seed(), auditCueD),
+	);
 	const audDi = f.int(2);
 	// Controls.
 	const yamlC1 = yamlValue(f);
-	const latC = latencyScript(seed(), latCueC);
+	const latC = opts.avoidFillerCollisions ? uniqueLatency(latCueC, usedNums) : latencyScript(seed(), latCueC);
 
 	const facts: Fact[] = [
 		...base.facts.filter((x) => x.kind === "constraint"),
@@ -215,10 +260,11 @@ function buildHardSession(root: Rng, index: number): Session {
 	};
 }
 
-export function generateHardTaskSet(seed: string, count: number): TaskSet {
+export function generateHardTaskSet(seed: string, count: number, opts: { avoidFillerCollisions?: boolean } = {}): TaskSet {
 	if (count < 1) throw new Error("need at least one session");
+	const avoidFillerCollisions = opts.avoidFillerCollisions ?? seed === TASKSET_V3_HARD_0200_SEED;
 	const root = makeRng(seed);
-	const sessions = Array.from({ length: count }, (_, i) => buildHardSession(root, i));
+	const sessions = Array.from({ length: count }, (_, i) => buildHardSession(root, i, { avoidFillerCollisions }));
 	return {
 		version: 3,
 		seed,
@@ -245,6 +291,7 @@ function found(dir: string, path: string, line: string): boolean {
 
 /** The set's own checks (step 2 of the proposal); throws on the first problem, returns one line per session. */
 export function verifyHardTaskSet(set: TaskSet, workRoot: string): string[] {
+	assertTaskProbeDisjointness(set);
 	const out: string[] = [];
 	for (const s of set.sessions) {
 		const where = (x: string) => `${s.id}: ${x}`;
@@ -314,7 +361,7 @@ function main(): void {
 	const seed = get("--seed", TASKSET_V3_HARD_SEED);
 	const count = Number(get("--sessions", "4"));
 	const out = get("--out", "taskset/taskset-v3-hard.json");
-	const set = generateHardTaskSet(seed, count);
+	const set = generateHardTaskSet(seed, count, args.includes("--avoid-filler-collisions") ? { avoidFillerCollisions: true } : {});
 	const work = mkdtempSync(join(process.env.BENCH_TMP ?? tmpdir(), "bench-taskgen-hard-"));
 	try {
 		for (const line of verifyHardTaskSet(set, work)) console.log(line);

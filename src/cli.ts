@@ -3,7 +3,8 @@
  *
  *   node src/cli.ts run --profile configs/profiles/release-gate.json --agent stock=<dir> --agent candidate=<dir> [--run runs/<name>]
  *   node src/cli.ts run --profile configs/profiles/mock.json --pi <dir> --engine <file>     (prototype: an engine file)
- *   node src/cli.ts summarize <run> [--decision <file>] [--baseline-run <run>] [--out <name>]   (--out: <run>/<name>.md and .json, a new file)
+ *   node src/cli.ts summarize <run> [--decision <file>] [--baseline-run <run>] [--out <name>]   (--out: <run>/<name>.md, .json, and .probes.jsonl)
+ *   node src/cli.ts finalize-run <run> [--archive-dir <dir>]... [--decision <file>] [--reference-runs <dir>]   archive stale pre-resume summaries, write canonical root summary.{md,json} + probes.jsonl + attempt-ledger.json
  *   node src/cli.ts report <run> [--treatment <arm>] [--decision <file>] [--baseline-run <run>] [--out <name>]
  *   node src/cli.ts rebuild <run> [--decision <file>] [--baseline-run <run>] [--out <name>]   summarize + report from raw data
  *     (summarize, report, rebuild: the decision defaults to the one the run pinned, found by run.json's sha256. The run's
@@ -20,7 +21,7 @@
  *   node src/cli.ts build --profile <file> --out <dir> [--source <name>=<git repo>]... [--commit <name>=<sha>]...
  *                                                  builds each agent from a fresh clone of its pin and records a hash
  *                                                  of the built tree (src/build.ts; heavy: run it under the lock)
- *   node src/cli.ts pack --out <dir> --name <name> [--map <abs-prefix>=<NAME>]... [--forbid <text>]... [--redact <rules.json>] <run>...
+ *   node src/cli.ts pack --out <dir> --name <name> [--map <abs-prefix>=<NAME>]... [--forbid <text>]... [--redact <rules.json>] [--supplement <dir>[=<dest>]]... [<run>...]
  *                                                  raw data tarball + SHA256SUMS for publication (src/pack.ts)
  *   node src/taskgen.ts --seed e4-v1 --sessions 30 --out taskset/taskset.json --measure   (task set generator)
  *
@@ -40,26 +41,32 @@ import { fileURLToPath } from "node:url";
 import { checkEnv, loadArms, loadDecision, loadModels, loadProfile, paidRun, piCli, planningWindow } from "./config.ts";
 import { buildAgent, verifyBuild } from "./build.ts";
 import { estimate } from "./estimate.ts";
-import { GATE_SETS, gateMarkdown, readGate, runGateCli, type TaskSetKey } from "./gate.ts";
+import { GATE_SETS, gateMarkdown, KNOWN_TASK_SETS, readGate, runGateCli, type TaskSetKey } from "./gate.ts";
 import { checkIsolation } from "./isolation.ts";
-import { gateSubRuns, isGateDir, packRuns, type RedactRule } from "./pack.ts";
+import { gateSubRuns, isGateDir, packRuns, type RedactRule, type SupplementSpec } from "./pack.ts";
 import { relibRun } from "./relib.ts";
 import { scanRun } from "./scan.ts";
 import { checkPins, gitState } from "./prereg.ts";
 import { writeReport } from "./report.ts";
 import { runProfile } from "./run.ts";
-import { pinnedDecisionPath, summarizeRun } from "./summarize.ts";
+import { finalizeRun, pinnedDecisionPath, summarizeRun } from "./summarize.ts";
 import { readJson, sha256, sha256File } from "./util.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-function parse(argv: string[]): { cmd: string; pos: string[]; flags: Record<string, string | boolean> } {
+export function parse(argv: string[]): { cmd: string; pos: string[]; flags: Record<string, string | boolean> } {
 	const [cmd = "help", ...rest] = argv;
 	const pos: string[] = [];
 	const flags: Record<string, string | boolean> = {};
 	for (let i = 0; i < rest.length; i++) {
 		const a = rest[i];
 		if (a.startsWith("--")) {
+			const eq = a.indexOf("=");
+			if (eq > 2) {
+				const name = a.slice(2, eq);
+				flags[name] = a.slice(eq + 1);
+				continue;
+			}
 			const name = a.slice(2);
 			const next = rest[i + 1];
 			if (next === undefined || next.startsWith("--")) flags[name] = true;
@@ -72,25 +79,46 @@ function parse(argv: string[]): { cmd: string; pos: string[]; flags: Record<stri
 	return { cmd, pos, flags };
 }
 
-function str(flags: Record<string, string | boolean>, name: string, fallback: string): string {
+export function parseMaxSpendUsd(flags: Record<string, string | boolean>): number | undefined {
+	if (!("max-spend-usd" in flags)) return undefined;
+	const raw = flags["max-spend-usd"];
+	if (typeof raw !== "string" || raw.trim() === "") {
+		throw new Error("--max-spend-usd requires a finite positive number (e.g. --max-spend-usd 2 or --max-spend-usd=2)");
+	}
+	const n = Number(raw);
+	if (!Number.isFinite(n) || n <= 0) {
+		throw new Error(`--max-spend-usd must be a finite number > 0 (got ${JSON.stringify(raw)})`);
+	}
+	return n;
+}
+
+function requireFlagValue(flags: Record<string, string | boolean>, name: string): string | undefined {
+	if (!(name in flags)) return undefined;
 	const v = flags[name];
-	return typeof v === "string" ? v : fallback;
+	if (typeof v !== "string") throw new Error(`--${name} requires a value`);
+	return v;
+}
+
+function str(flags: Record<string, string | boolean>, name: string, fallback: string): string {
+	const v = requireFlagValue(flags, name);
+	return v !== undefined ? v : fallback;
 }
 
 function opt(flags: Record<string, string | boolean>, name: string): string | undefined {
-	const v = flags[name];
-	return typeof v === "string" ? v : undefined;
+	return requireFlagValue(flags, name);
 }
 
 async function main(): Promise<void> {
 	const { cmd, pos, flags } = parse(process.argv.slice(2));
-	const profilePath = resolve(str(flags, "profile", join(ROOT, "configs/profiles/penpi-0100-vs-stock.json")));
+	const profilePath = resolve(str(flags, "profile", join(ROOT, "configs/profiles/penpi-0200-v3-twostep-r3.json")));
 	const piRoot = resolve(str(flags, "pi", process.env.BENCH_PI_ROOT ?? join(ROOT, "pi")));
 	const argvAll = process.argv.slice(3);
 	const agentRoots: Record<string, string> = { stock: piRoot };
 	argvAll.forEach((x, i) => {
-		if (x !== "--agent") return;
-		const v = argvAll[i + 1] ?? "";
+		let v: string | undefined;
+		if (x === "--agent") v = argvAll[i + 1] ?? "";
+		else if (x.startsWith("--agent=")) v = x.slice("--agent=".length);
+		else return;
 		const at = v.indexOf("=");
 		if (at <= 0) throw new Error(`--agent needs <name>=<dir>: ${v}`);
 		agentRoots[v.slice(0, at)] = resolve(v.slice(at + 1));
@@ -125,7 +153,7 @@ async function main(): Promise<void> {
 				key: { file: opt(flags, "key-file"), stdin: flags["key-stdin"] === true },
 				referenceRuns: opt(flags, "reference-runs"),
 				tokenizerDir: opt(flags, "tokenizer-dir"),
-				maxSpendUsd: opt(flags, "max-spend-usd") ? Number(opt(flags, "max-spend-usd")) : undefined,
+				maxSpendUsd: parseMaxSpendUsd(flags),
 			});
 			break;
 		}
@@ -151,7 +179,7 @@ async function main(): Promise<void> {
 					summarizeRun(sub, loadDecision(dPath), { baselineRun, out: subOut, decisionPath: dPath, referenceRuns });
 					writeReport(sub, { treatment: opt(flags, "treatment"), decisionPath: dPath, baselineRun, referenceRuns, out: `${subOut}-report` });
 					const name = basename(sub);
-					for (const ts of GATE_SETS) {
+					for (const ts of KNOWN_TASK_SETS) {
 						if (name === ts || name === `first-${ts}` || name.endsWith(`-first-${ts}`)) first.set(ts, sub);
 						else if (name === `rerun-${ts}` || name.endsWith(`-rerun-${ts}`)) rerun.set(ts, sub);
 						else if (name === `retry-${ts}` || name.startsWith(`retry-${ts}-`) || name.includes(`-retry-${ts}`)) retry.set(ts, [...(retry.get(ts) ?? []), sub]);
@@ -185,7 +213,7 @@ async function main(): Promise<void> {
 							}
 						} catch {}
 					}
-					const startSets = Array.isArray(startMeta.taskSets) && startMeta.taskSets.every((x) => (GATE_SETS as readonly string[]).includes(String(x))) ? (startMeta.taskSets as TaskSetKey[]) : undefined;
+					const startSets = Array.isArray(startMeta.taskSets) && startMeta.taskSets.every((x) => (KNOWN_TASK_SETS as readonly string[]).includes(String(x))) ? (startMeta.taskSets as TaskSetKey[]) : undefined;
 					const taskSets = opt(flags, "sets") === "given" ? [...first.keys()] : (startSets ?? GATE_SETS);
 					const g = readGate({
 						first,
@@ -214,7 +242,7 @@ async function main(): Promise<void> {
 			console.error(`decision: ${decisionPath}${decisionFlag ? "" : " (the one the run pinned)"}`);
 			if (cmd !== "report") {
 				const { markdown } = summarizeRun(resolvedDir, loadDecision(decisionPath), { baselineRun, out, decisionPath, referenceRuns });
-				if (out) console.log(`wrote ${join(runDir, `${out}.md`)} and ${out}.json (summary.md, summary.json and probes.jsonl untouched)`);
+				if (out) console.log(`wrote ${join(runDir, `${out}.md`)}, ${out}.json, and ${out}.probes.jsonl (summary.md, summary.json and probes.jsonl untouched)`);
 				else if (cmd === "summarize") console.log(markdown);
 				else console.log(`wrote ${join(runDir, "summary.md")}, summary.json, probes.jsonl`);
 			}
@@ -223,6 +251,26 @@ async function main(): Promise<void> {
 				console.log(`wrote ${join(runDir, r.file)} and its .json; ship gate (${r.treatment}): ${r.gate.verdict}`);
 				if (r.contingency) console.log(`contingency: ${r.contingency.note}`);
 			}
+			break;
+		}
+		case "finalize-run": {
+			const runDir = pos[0];
+			if (!runDir) throw new Error("usage: finalize-run <run-dir> [--archive-dir <dir>]... [--decision <file>] [--reference-runs <dir>]");
+			const resolvedDir = resolve(runDir);
+			const archiveDirs: string[] = [];
+			for (let i = 0; i < argvAll.length; i++) {
+				if (argvAll[i] === "--archive-dir" && argvAll[i + 1] !== undefined) archiveDirs.push(resolve(argvAll[i + 1]));
+				else if (argvAll[i].startsWith("--archive-dir=")) archiveDirs.push(resolve(argvAll[i].slice("--archive-dir=".length)));
+			}
+			const referenceRuns = opt(flags, "reference-runs") ? resolve(opt(flags, "reference-runs")!) : undefined;
+			const res = finalizeRun(resolvedDir, {
+				archiveDirs,
+				decisionPath: decisionFlag ? resolve(decisionFlag) : undefined,
+				referenceRuns,
+				benchRoot: ROOT,
+			});
+			if (res.historyDir) console.log(`archived ${res.moved.length} pre-resume file(s) to ${res.historyDir}: ${res.moved.join(", ")}`);
+			console.log(`wrote canonical ${join(resolvedDir, "summary.md")}, summary.json, probes.jsonl (${res.probeRows} rows), and attempt-ledger.json (${res.ledger.finalValidUnits}/${res.ledger.scheduledUnits} valid, ${res.ledger.totalAttempts} total attempts, ${res.ledger.archivedInvalidAttempts} archived invalid totaling $${res.ledger.archivedBilledUsd.toFixed(6)})`);
 			break;
 		}
 		case "relib": {
@@ -260,6 +308,10 @@ async function main(): Promise<void> {
 					sessions: str(flags, "sessions", profile.sessions),
 					secondsPerRequest: Number(str(flags, "seconds-per-request", "6")),
 					cacheHit: Number(str(flags, "cache-hit", "0.85")),
+					fixedFillerSteps: profile.fixedFillerSteps,
+					fixedPreReplantSteps: profile.fixedPreReplantSteps,
+					fixedPostReplantSteps: profile.fixedPostReplantSteps,
+					minFillerEvents: profile.minFillerEvents,
 				}),
 			);
 			break;
@@ -355,7 +407,7 @@ async function main(): Promise<void> {
 			break;
 		}
 		case "pack": {
-			// Repeated flags: --map and --forbid may be given several times.
+			// Repeated flags: --map, --forbid, and --supplement may be given several times.
 			const argv = process.argv.slice(3);
 			const many = (name: string) => argv.flatMap((x, i) => (x === `--${name}` && argv[i + 1] !== undefined ? [argv[i + 1]] : []));
 			const map = many("map").map((m): [string, string] => {
@@ -363,14 +415,20 @@ async function main(): Promise<void> {
 				if (at <= 0) throw new Error(`--map needs <from>=<to>: ${m}`);
 				return [m.slice(0, at), m.slice(at + 1)];
 			});
+			const supplements: SupplementSpec[] = many("supplement").map((s) => {
+				const at = s.indexOf("=");
+				if (at < 0) return { path: resolve(s) };
+				if (at === 0 || at === s.length - 1) throw new Error(`--supplement needs <dir> or <dir>=<dest>: ${s}`);
+				return { path: resolve(s.slice(0, at)), dest: s.slice(at + 1) };
+			});
 			const out = opt(flags, "out");
 			const name = opt(flags, "name");
 			const runs = argv.filter((x, i) => !x.startsWith("--") && !(argv[i - 1] ?? "").startsWith("--"));
-			if (!out || !name || !runs.length) throw new Error("usage: pack --out <dir> --name <name> [--map <from>=<to>]... [--forbid <text>]... [--redact <rules.json>] <run>...");
+			if (!out || !name || (!runs.length && !supplements.length)) throw new Error("usage: pack --out <dir> --name <name> [--map <from>=<to>]... [--forbid <text>]... [--redact <rules.json>] [--supplement <dir>[=<dest>]]... [<run>...]");
 			const redactFile = opt(flags, "redact");
 			const redact = redactFile ? (JSON.parse(readFileSync(resolve(redactFile), "utf8")) as RedactRule[]) : [];
 			const user = opt(flags, "user");
-			const r = packRuns({ runs: runs.map((x) => resolve(x)), out: resolve(out), name, map, forbid: many("forbid"), redact, ...(user !== undefined ? { user } : {}) });
+			const r = packRuns({ runs: runs.map((x) => resolve(x)), supplements, out: resolve(out), name, map, forbid: many("forbid"), redact, ...(user !== undefined ? { user } : {}) });
 			if (!r.ok) {
 				console.error(`NOT packed: ${r.findings.length} finding(s) in ${r.files} files`);
 				for (const f of r.findings.slice(0, 50)) console.error(`  ${f.file}: ${f.what}: ${f.sample}`);
@@ -379,11 +437,13 @@ async function main(): Promise<void> {
 			break;
 		}
 		default:
-			console.log("usage: node src/cli.ts <run|summarize|report|rebuild|estimate|check|pack> [flags]\n  see the header of src/cli.ts and README.md");
+			console.log("usage: node src/cli.ts <run|summarize|finalize-run|report|rebuild|estimate|check|pack> [flags]\n  see the header of src/cli.ts and README.md");
 	}
 }
 
-main().catch((error) => {
-	console.error(`penpi-bench: ${error instanceof Error ? error.message : error}`);
-	process.exit(1);
-});
+if (import.meta.url === `file://${process.argv[1]}`) {
+	main().catch((error) => {
+		console.error(`penpi-bench: ${error instanceof Error ? error.message : error}`);
+		process.exit(1);
+	});
+}

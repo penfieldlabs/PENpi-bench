@@ -202,6 +202,38 @@ function apiDoc(rng: Rng, mods: string[], n: number): string {
 	return `${out.join("\n")}\n`;
 }
 
+/** Pure in-memory equivalent of `node scripts/report.mjs --section <section>` for deterministic calibration. */
+export function renderReportSection(seed: number, mods: string[], section: number): string {
+	let a = (seed * 1000003 + section) | 0;
+	const rnd = () => {
+		a |= 0;
+		a = (a + 0x6d2b79f5) | 0;
+		let t = Math.imul(a ^ (a >>> 15), 1 | a);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+	const pick = <T>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)];
+	const lines = [`# Service report, section ${section}`, "", "service      region          requests   errors  err_rate   p50_ms   p99_ms  saturation"];
+	let size = 0;
+	while (size < 39000) {
+		const requests = 1000 + Math.floor(rnd() * 900000);
+		const errors = Math.floor(rnd() * requests * 0.03);
+		const line = [
+			pick(mods).padEnd(12),
+			pick(REGIONS).padEnd(15),
+			String(requests).padStart(9),
+			String(errors).padStart(8),
+			`${((errors / requests) * 100).toFixed(3).padStart(8)}%`,
+			String(2 + Math.floor(rnd() * 120)).padStart(8),
+			String(120 + Math.floor(rnd() * 4000)).padStart(8),
+			`${(rnd() * 100).toFixed(1).padStart(10)}%`,
+		].join(" ");
+		lines.push(line);
+		size += line.length + 1;
+	}
+	return `${lines.join("\n")}\n`;
+}
+
 /** scripts/report.mjs: prints ~40 KB per section, deterministic from (seed, section). */
 function reportScript(seed: number, mods: string[]): string {
 	return `#!/usr/bin/env node
@@ -299,7 +331,7 @@ const COMMITS: Array<{ prefix: string[]; message: string }> = [
  * config, and the allowlisted environment.
  */
 function git(cwd: string, args: string[], env: Record<string, string> = {}): string {
-	return execFileSync("git", ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", ...args], {
+	return execFileSync("git", ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", ...args], {
 		cwd,
 		encoding: "utf8",
 		env: {

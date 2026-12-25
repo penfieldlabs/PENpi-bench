@@ -38,7 +38,7 @@ jobs:
   mock:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # Upstream Pi v1.6.0 (the 0.10.0 stock), pinned in scripts/build-pi.sh. The mock run uses the stock arm only:
+    # Upstream Pi v1.10.0 (the 0.11.x / 0.2.0 stock), pinned in scripts/build-pi.sh. The mock run uses the stock arm only:
     # the candidate arm needs a PENpi build, which this job does not make.
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -56,8 +56,8 @@ jobs:
           bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --unshare-user --disable-userns --cap-drop ALL --unshare-pid -- true
       - run: npm ci
       - name: build the agent at the pinned commit
-        # The pinned commit with the v1.6.0 release's own model data (sha256-checked), built offline: no live catalog.
-        run: scripts/build-pi.sh pi 1.6.0
+        # The pinned commit with the v1.10.0 release's own model data (sha256-checked), built offline: no live catalog.
+        run: scripts/build-pi.sh pi 1.10.0
       - name: mock run (stock arm, one session)
         run: scripts/mock.sh --pi pi --arms stock --sessions s01 --run runs/ci-mock
       - name: check the mock run
