@@ -1,13 +1,13 @@
 {
 	"name": "penpi-bench",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"private": true,
 	"type": "module",
 	"description": "Benchmark of a coding agent with and without a context engine, on long sessions that force context cuts: fact recall, task success and rule compliance after content leaves the window, with billed cost.",
 	"license": "MIT",
 	"engines": { "node": ">=22.19.0" },
 	"scripts": {
-		"bench": "node src/cli.ts run --profile configs/profiles/penpi-0100-vs-stock.json",
+		"bench": "node src/cli.ts run --profile configs/profiles/penpi-0200-v3-twostep-r3.json",
 		"gate": "node src/cli.ts gate",
 		"mock": "scripts/mock.sh",
 		"check": "node src/cli.ts check",

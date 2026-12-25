@@ -93,16 +93,25 @@ export function probeCause(p: Probe, rows: Row[], clientErrors = false, stepEnd?
 	if (!p.timedOut) return { probe: p.id, cause: "infrastructure", why: p.finalStopReason === "error" ? "provider error" : `ended ${p.finalStopReason ?? "without a response"}` };
 	const last = rows.filter((r) => r.step === p.id).sort((a, b) => a.startedAt - b.startedAt).at(-1);
 	if (last?.generationId && (last.status === undefined || last.status === 200)) {
-		const open = last.clientAborted || last.endedAt === undefined || stepEnd === undefined || last.endedAt >= stepEnd - STILL_OPEN_MS;
+		const finishedEarly = last.endedAt !== undefined && stepEnd !== undefined && last.endedAt < stepEnd - STILL_OPEN_MS;
+		// When the last request ended well before the timeout, check whether an agent-started tool ran to the deadline
+		// before falling back to `clientAborted` (an early-closed HTTP 200 generation can carry a stale `clientAborted`
+		// flag from client stream teardown even though the generation finished and a tool consumed the remaining budget).
+		const running = finishedEarly
+			? tools
+				? tools.filter((t) => t.start >= last.endedAt! - STILL_OPEN_MS && (t.end === undefined || t.end >= stepEnd! - STILL_OPEN_MS))
+				: lastStop === "toolUse"
+					? [{ name: "a tool (its last response asked for one)", start: last.endedAt! }]
+					: []
+			: [];
+		if (finishedEarly && running.length) {
+			const after = ((stepEnd! - last.endedAt!) / 1000).toFixed(0);
+			return { probe: p.id, cause: "model-side", why: `timed out in a tool the model started (${running.map((t) => t.name).join(", ")}), ${after} s after its last request had finished: the arm's own` };
+		}
+		const finishedCleanly = typeof last.finishReason === "string" && ["stop", "tool_calls", "length"].includes(last.finishReason);
+		const open = !finishedEarly || (Boolean(last.clientAborted) && !finishedCleanly);
 		if (open) return { probe: p.id, cause: "model-side", why: "timed out still generating (its last request had a response and was still open)" };
-		const after = ((stepEnd - last.endedAt!) / 1000).toFixed(0);
-		// fixes-3 (review): the time went to a tool the model started, still running at the timeout: the arm's own.
-		const running = tools
-			? tools.filter((t) => t.start >= last.endedAt! - STILL_OPEN_MS && (t.end === undefined || t.end >= stepEnd - STILL_OPEN_MS))
-			: lastStop === "toolUse"
-				? [{ name: "a tool (its last response asked for one)", start: last.endedAt! }]
-				: [];
-		if (running.length) return { probe: p.id, cause: "model-side", why: `timed out in a tool the model started (${running.map((t) => t.name).join(", ")}), ${after} s after its last request had finished: the arm's own` };
+		const after = ((stepEnd! - last.endedAt!) / 1000).toFixed(0);
 		return { probe: p.id, cause: "infrastructure", why: `timed out ${after} s after its last request had finished, with no tool running: a stall on the harness side` };
 	}
 	return { probe: p.id, cause: "infrastructure", why: last ? "timed out with no response to its last request" : "timed out with no request recorded" };

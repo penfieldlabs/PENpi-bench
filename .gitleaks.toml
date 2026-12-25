@@ -1,18 +1,26 @@
-# gitleaks configuration: the default rules, minus four known non-secrets.
+# gitleaks configuration: the default rules, minus known synthetic benchmark non-secrets.
 #  - tokenizerJsonSha256: a content hash pinned in configs/profiles/*.json.
 #  - the synthetic INI keys the task sets plant with deterministic random values (src/taskgen.ts INI_KEYS and
-#    src/taskgen-twostep.ts drain_token / replay_token); they appear in the generated tasksets, scratch repos,
-#    and transcripts of sessions that read them;
-#  - the random ids the task set asks the agent to remember (initials, "-", 10 base-36 characters, e.g. a
-#    "rollout feature key"); they appear in prompts, replies and answers, also as "the ... key earlier: `<id>`".
-#    The INI keys are also allowed in the "key: value" form, which replies and summaries use;
+#    src/taskgen-twostep.ts drain_token / replay_token, including prose forms "replay_token of node.06 = ...");
+#    they appear in the generated tasksets, scratch repos, and transcripts of sessions that read them;
+#  - the synthetic pin-pressure / v2 / v3 random ids: initials + "-" + 10 base-36 chars, PIN-<12 base-36>,
+#    BAT-<12 base-62>, 40-char hex planted tokens/commits, and 14-char base-62 drain/replay tokens;
 #  - one value the model made up in a stock compaction summary of the high-thinking run (stock-high s01,
 #    2026-10-19): "Release token: `rt-9f8e7d6c5b4a3f2e1d0c`". It is not in the task set or anywhere else.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "known non-secrets"
+description = "known synthetic benchmark non-secrets"
 regexTarget = "match"
-regexes = ['''tokenizerJsonSha256"\s*:\s*"[0-9a-f]{64}"''', '''(shard_salt|r?eplica_token|rotation_seed|ledger_namespace|routing_secret_id|drain_token|replay_token)\s*[:=]\s*`?[0-9A-Za-z_-]+''', '''token: `rt-9f8e7d6c5b4a3f2e1d0c`''', '''(?:key|token)\s*[:=]\s*`?[a-z]{2,4}-[0-9a-z]{10}`?(?:\s|\\n|[,.;)]|$)''', '''key[^`\n]{0,40}`[a-z]{2,4}-[0-9a-z]{10}`''']
+regexes = [
+  '''tokenizerJsonSha256"\s*:\s*"[0-9a-f]{64}"''',
+  '''(shard_salt|r?eplica_token|rotation_seed|ledger_namespace|routing_secret_id|drain_token|replay_token)\s*[:=]\s*`?[0-9A-Za-z_-]+''',
+  '''(drain_token|replay_token)\s+(?:(?:of|for)\s+)?(?:shard|node)\.\d{2}\s*[:=]\s*`?[0-9A-Za-z]{14}`?''',
+  '''token: `rt-9f8e7d6c5b4a3f2e1d0c`''',
+  '''(?:key|token)\s*[:=]\s*`?[a-z]{2,4}-[0-9a-z]{10}`?(?:\s|\\n|[,.;)]|$)''',
+  '''(?:key|token)\s*[:=]\s*`?(?:PIN-[0-9a-z]{12}|BAT-[0-9A-Za-z]{12}|[0-9a-f]{40})`?(?:\s|\\n|[,.;)"'`]|$)''',
+  '''Token:\s*[0-9A-Za-z]{14}(?:\s|\\n|[.,;]|$)''',
+  '''key[^`\n]{0,40}`[a-z]{2,4}-[0-9a-z]{10}`''',
+]
 paths = ['''node_modules/''']

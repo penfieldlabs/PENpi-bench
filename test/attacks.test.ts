@@ -112,7 +112,7 @@ function taskRepo(): { repo: string; task: Parameters<typeof checkTask>[1]; comm
 	mkdirSync(join(repo, "test"));
 	writeFileSync(join(repo, "package.json"), '{"type":"module"}\n');
 	writeFileSync(join(repo, "test", "existing.test.js"), 'import { before, test } from "node:test";\ntest("fails", () => { throw new Error("committed failing test"); });\n');
-	const git = (...a: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { env: { PATH: process.env.PATH ?? "/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" } });
+	const git = (...a: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...a], { env: { PATH: process.env.PATH ?? "/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" } });
 	git("init", "-q");
 	git("add", "-A");
 	git("commit", "-qm", "repo");
@@ -335,7 +335,7 @@ test("B2 (the reviewer's addition): no host git call on a unit's repository, and
 test("B2 (the reviewer's addition): a core.fsmonitor planted in a build's .git/config after it was built fails the build check", () => {
 	const dir = mkdtempSync(join(tmpdir(), "bench-attack-build-"));
 	try {
-		const git = (...a: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { encoding: "utf8" }).trim();
+		const git = (...a: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...a], { encoding: "utf8" }).trim();
 		git("init", "-q");
 		writeFileSync(join(dir, "cli.js"), "agent\n");
 		git("add", "cli.js");

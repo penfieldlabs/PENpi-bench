@@ -7,25 +7,84 @@
  * independent-sample intervals; beside them, session-level paired intervals (a paired t and a bootstrap over
  * sessions) are reported, since facts within a session are not independent (review finding M4).
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compliant, complianceGate, complianceReport, RULES, ruleOk } from "./compliance.ts";
 import type { CompactionRecord } from "./collector.ts";
-import { type DecisionFile, isRemoteUrl } from "./config.ts";
+import { type DecisionFile, isRemoteUrl, loadDecision } from "./config.ts";
 import { parseEngineLog } from "./enginelog.ts";
 import { BREAKDOWN_FIELDS, bodyScan, requestEvidence, sumBreakdowns, type UnmatchedBreakdown, unmatchedBreakdown } from "./requests.ts";
 import { armFailures, storedEvidence } from "./armfail.ts";
 import { comparability, factNormalizers, locateRun, markNoModule, recordedCompactions, rescoreStrict, runTaskset, sessionFileOf, summaryValues } from "./rulesv4.ts";
-import type { Probe, TaskSet } from "./taskgen.ts";
+import type { Probe, Session, TaskSet } from "./taskgen.ts";
 import { storedRows, storedTools, timeoutsByCause } from "./timeouts.ts";
 import { flaggedProbes } from "./scan.ts";
 import { bootstrapPaired, type Difference, fmtDiff, fmtProp, newcombe, pairedT, type Proportion, pct, type SessionPair, wilson, zFor } from "./stats.ts";
 import type { FactProbeResult, TaskProbeResult, UnitResult } from "./unit.ts";
-import { mean, quantile, readJson, sha256File, sum, writeJson } from "./util.ts";
+import { mean, nowIso, parseJsonlSafe, quantile, readJson, sha256File, sum, writeJson } from "./util.ts";
 
 const KINDS = ["exact", "constraint", "file", "toolnum"] as const;
 const KIND_LABEL: Record<string, string> = { exact: "exact strings", constraint: "constraints", file: "file contents", toolnum: "tool-output numbers" };
+/** Character offset threshold matching Pi's 2,000-char summarizer tool-result truncation horizon. */
+export const PAST_2K_CHAR_HORIZON = 2000;
+/** Legacy fallback IDs for procedural >2k audit-script outputs when no taskset session object is available (`f09`, `h03`, `h06`). */
+export const PAST_2K_TOOL_OUTPUT_FACT_IDS = new Set(["f09", "h03", "h06"]);
+
+function renderedPlantOutput(pf: { path: string; content: string }): string | null {
+	if (!pf.path.endsWith(".mjs")) return pf.content;
+	const m = pf.content.match(/^#!\/usr\/bin\/env node\nprocess\.stdout\.write\(([\s\S]+)\);\n?$/);
+	if (!m) return null;
+	try {
+		const parsed = JSON.parse(m[1]);
+		return typeof parsed === "string" ? parsed : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Dynamically identifies facts positioned at character offset >= 2,000 in their planted file or script output
+ * (the horizon where Pi's compaction summarizer truncates tool results). Falls back to `PAST_2K_TOOL_OUTPUT_FACT_IDS`
+ * for procedural `.mjs` scripts whose stdout is not a static string literal (e.g. `auditScript` for `f09`/`h03`/`h06`).
+ */
+export function buildPast2kFactIndex(taskset: TaskSet | null | undefined): Map<string, Set<string>> {
+	const index = new Map<string, Set<string>>();
+	if (!taskset) return index;
+	for (const session of taskset.sessions) {
+		const past2k = new Set<string>();
+		for (const fact of session.facts) {
+			if (fact.source === "user" || USER_STATED_KINDS.has(fact.kind)) continue;
+			if (!fact.path) {
+				if (PAST_2K_TOOL_OUTPUT_FACT_IDS.has(fact.id)) past2k.add(fact.id);
+				continue;
+			}
+			const pf = session.replant?.files?.find((p) => p.path === fact.path) ?? session.plantFiles.find((p) => p.path === fact.path);
+			if (!pf) {
+				if (PAST_2K_TOOL_OUTPUT_FACT_IDS.has(fact.id)) past2k.add(fact.id);
+				continue;
+			}
+			const text = renderedPlantOutput(pf);
+			if (text !== null) {
+				if (text.indexOf(fact.value) >= PAST_2K_CHAR_HORIZON) past2k.add(fact.id);
+			} else if (PAST_2K_TOOL_OUTPUT_FACT_IDS.has(fact.id)) {
+				past2k.add(fact.id);
+			}
+		}
+		index.set(session.id, past2k);
+	}
+	return index;
+}
+
+export function isPast2kToolOutputFact(f: Pick<FactProbeResult, "factId" | "kind">, sessionPast2k?: ReadonlySet<string> | Session): boolean {
+	if (sessionPast2k instanceof Set) return sessionPast2k.has(f.factId);
+	if (sessionPast2k && "facts" in sessionPast2k) {
+		const idx = buildPast2kFactIndex({ version: 0, seed: "", sessions: [sessionPast2k] } as unknown as TaskSet);
+		return idx.get(sessionPast2k.id)?.has(f.factId) ?? false;
+	}
+	return PAST_2K_TOOL_OUTPUT_FACT_IDS.has(f.factId);
+}
+
 /** Facts the user stated (6 per session) and facts the agent only observed in a file or a tool's output (4 per session). */
 export const USER_STATED_KINDS = new Set(["exact", "constraint"]);
 
@@ -73,6 +132,11 @@ export interface ArmSummary {
 	byKind: Record<string, { exact: Proportion; normalized: Proportion }>;
 	/** Exact-match fact recall by where the fact came from: user-stated (exact strings, constraints) or observed in a file or a tool's output. */
 	bySource: { userStated: Proportion; observed: Proportion };
+	/** Fact recall stratified by truncation horizon: within_2k (offset < 2,000 or user-stated) vs past_2k (planted file/tool output offset >= 2,000). */
+	byTruncation: {
+		within2k: { exact: Proportion; normalized: Proportion };
+		past2k: { exact: Proportion; normalized: Proportion };
+	};
 	unknownRate: Proportion;
 	formatOk: Proportion;
 	taskSuccess: Proportion;
@@ -122,6 +186,10 @@ export interface ArmSummary {
 	costPerFactProbeUsd: number;
 	latencyPerFactProbeMs: ReturnType<typeof dist>;
 	unitWallMs: ReturnType<typeof dist>;
+	/** Sum of interactive step wall times (ms) per unit, excluding post-unit billing lookups. */
+	interactiveWallMs: ReturnType<typeof dist>;
+	/** Post-unit billing lookup time (ms) per unit (0 when not recorded or unbilled). */
+	billingLookupMs: ReturnType<typeof dist>;
 	/** The engine file's (engine-file arms) or the builtin entry file's SHA-256: the entry file only. */
 	engineSha256: string[];
 	/** Builtin engines: the whole extension tree's SHA-256 (undefined in units from before it was recorded). */
@@ -130,7 +198,7 @@ export interface ArmSummary {
 	checkoutChanges: number | null;
 }
 
-export function summarizeArm(arm: string, units: UnitResult[], z: number): ArmSummary {
+export function summarizeArm(arm: string, units: UnitResult[], z: number, past2kIndex?: ReadonlyMap<string, ReadonlySet<string>>): ArmSummary {
 	const valid = units.filter((u) => u.valid);
 	const fs = facts(valid);
 	const ts = tasks(valid);
@@ -160,6 +228,16 @@ export function summarizeArm(arm: string, units: UnitResult[], z: number): ArmSu
 	const piCost = (u: UnitResult) => u.totals.piCostUsd ?? u.totals.costUsd;
 	const totalPiCost = sum(valid.map(piCost));
 	const cycles = sum(valid.map((u) => u.events.noticeCycles));
+	const past2kFacts: FactProbeResult[] = [];
+	const within2kFacts: FactProbeResult[] = [];
+	for (const u of valid) {
+		const sessionPast2k = past2kIndex?.get(u.session);
+		for (const p of u.probes) {
+			if (p.type !== "fact") continue;
+			if (isPast2kToolOutputFact(p, sessionPast2k)) past2kFacts.push(p);
+			else within2kFacts.push(p);
+		}
+	}
 	return {
 		arm,
 		label: units[0]?.armLabel ?? arm,
@@ -174,6 +252,10 @@ export function summarizeArm(arm: string, units: UnitResult[], z: number): ArmSu
 		bySource: {
 			userStated: prop((f) => f.score.exact, fs.filter((f) => USER_STATED_KINDS.has(f.kind))),
 			observed: prop((f) => f.score.exact, fs.filter((f) => !USER_STATED_KINDS.has(f.kind))),
+		},
+		byTruncation: {
+			within2k: { exact: prop((f) => f.score.exact, within2kFacts), normalized: prop((f) => f.score.normalized, within2kFacts) },
+			past2k: { exact: prop((f) => f.score.exact, past2kFacts), normalized: prop((f) => f.score.normalized, past2kFacts) },
 		},
 		unknownRate: prop((f) => f.score.unknown, ran),
 		formatOk: prop((f) => f.score.formatOk, ran),
@@ -218,6 +300,8 @@ export function summarizeArm(arm: string, units: UnitResult[], z: number): ArmSu
 		costPerFactProbeUsd: mean(ran.map(probeCost)),
 		latencyPerFactProbeMs: dist(ran.map((f) => f.latencyMs)),
 		unitWallMs: dist(valid.map((u) => u.wallMs)),
+		interactiveWallMs: dist(valid.map((u) => u.interactiveWallMs ?? u.wallMs)),
+		billingLookupMs: dist(valid.map((u) => u.billingLookupMs ?? 0)),
 		engineSha256: [...new Set(units.flatMap((u) => (u.engine ? [u.engine.sha256Before] : [])))],
 		engineTreeSha256: [...new Set(units.flatMap((u) => (u.engine?.tree ? [u.engine.tree.sha256Before] : [])))],
 		checkoutChanges: units.some((u) => u.pi.changes) ? Math.max(...units.map((u) => u.pi.changes?.tracked ?? 0)) : null,
@@ -504,6 +588,20 @@ function decideRules(byArm: Map<string, UnitResult[]>, summaries: Map<string, Ar
 				detail.push(`thrash ${g.treatment} (kept pairs): ${Number.isNaN(rt) ? "n/a" : rt.toFixed(0)} retrieved tokens per fact probe (bound ${bound.toFixed(0)} = ${pct(g.maxRetrievedTokensFraction, 0)} of ${window}), ${Number.isNaN(rc) ? "n/a" : rc.toFixed(3)} retrieval-caused cuts per probe (bound ${g.maxRetrievalCutsPerProbe})`);
 				if (Number.isNaN(rt) || Number.isNaN(rc)) fails.push("thrash not measurable (no probe ran in the kept pairs)");
 				else if (rt > bound || rc > g.maxRetrievalCutsPerProbe) fails.push("thrash over the bound");
+				if (d.maxVoidFacts !== undefined) {
+					const kept = new Set(f.sessions);
+					const voidsOf = (units: UnitResult[]) =>
+						units
+							.filter((u) => u.valid && kept.has(u.session))
+							.flatMap((u) => u.probes.filter((p): p is FactProbeResult => p.type === "fact" && p.hard?.void === true).map((p) => `${u.arm}/${u.session}:${p.factId}`));
+					const tv = voidsOf(T);
+					const bv = voidsOf(B);
+					const totalVoids = tv.length + bv.length;
+					detail.push(
+						`void hard facts (kept pairs, bound <= ${d.maxVoidFacts}): ${totalVoids} total (${g.treatment} ${tv.length}, ${g.baseline} ${bv.length})${totalVoids ? ` — ${[...tv, ...bv].slice(0, 10).join(", ")}${totalVoids > 10 ? " ..." : ""}` : ""}`,
+					);
+					if (totalVoids > d.maxVoidFacts) fails.push(`void hard facts exceeded limit (${totalVoids} > ${d.maxVoidFacts})`);
+				}
 				if (d.timeouts === "by-cause") detail.push(...timeoutLines(v2));
 				if (d.armFailures) detail.push(...armFailureLines(v2));
 				detail.push(...v4Lines(v2));
@@ -591,6 +689,7 @@ export function renderMarkdown(
 	confidence: number,
 	comparePairs: Array<[string, string]>,
 	view?: KeptPairView,
+	hardExposure?: HardExposureReport | null,
 ): string {
 	const out: string[] = [];
 	const ci = `${pct(confidence, 0)} Wilson intervals`;
@@ -634,6 +733,102 @@ export function renderMarkdown(
 		"",
 	);
 	out.push(table(["arm", ...KINDS.map((k) => `${KIND_LABEL[k]}, normalized match`)], S.map((a) => [a.arm, ...KINDS.map((k) => fmtProp(a.byKind[k].normalized))])), "");
+	if (S.some((a) => a.bySource.userStated.n > 0) && S.some((a) => a.bySource.observed.n > 0)) {
+		const z = zFor(confidence);
+		const sourceRows = S.map((a) => {
+			const validFs = facts((BY.get(a.arm) ?? []).filter((u) => u.valid));
+			const us = validFs.filter((f) => USER_STATED_KINDS.has(f.kind));
+			const ob = validFs.filter((f) => !USER_STATED_KINDS.has(f.kind));
+			const usExact = wilson(us.filter((f) => f.score.exact).length, us.length, z);
+			const usNorm = wilson(us.filter((f) => f.score.normalized).length, us.length, z);
+			const obExact = wilson(ob.filter((f) => f.score.exact).length, ob.length, z);
+			const obNorm = wilson(ob.filter((f) => f.score.normalized).length, ob.length, z);
+			return [a.arm, fmtProp(usExact), fmtProp(usNorm), fmtProp(obExact), fmtProp(obNorm)];
+		});
+		out.push(
+			"Fact recall by source (user-stated / pin-targeted vs. file or tool output):",
+			"",
+			table(["arm", "user-stated, exact", "user-stated, normalized", "file or tool output, exact", "file or tool output, normalized"], sourceRows),
+			"",
+		);
+		const armIds = S.map((a) => a.arm);
+		const srcPairs = comparePairs.filter(([x, y]) => armIds.includes(x) && armIds.includes(y) && thinkingLevels(byArm.get(x)!).join() === thinkingLevels(byArm.get(y)!).join());
+		const sourceMetric = (isUser: boolean) => (u: UnitResult) => {
+			const fs = u.probes.filter((p): p is FactProbeResult => p.type === "fact" && USER_STATED_KINDS.has(p.kind) === isUser);
+			return { k: fs.filter((f) => f.score.exact).length, n: fs.length };
+		};
+		for (const [x, y] of srcPairs) {
+			const pu = paired(byArm.get(x)!, byArm.get(y)!, sourceMetric(true));
+			const po = paired(byArm.get(x)!, byArm.get(y)!, sourceMetric(false));
+			if (pu.sessions.length && pu.a.n > 0 && po.a.n > 0) {
+				const du = ((pu.a.k / pu.a.n - pu.b.k / pu.b.n) * 100).toFixed(1);
+				const dobs = ((po.a.k / po.a.n - po.b.k / po.b.n) * 100).toFixed(1);
+				const sign = (v: string) => (Number(v) >= 0 ? `+${v}` : v);
+				out.push(
+					`Paired source delta (${x} - ${y}, ${pu.sessions.length} sessions): user-stated exact ${sign(du)} pts (${pu.a.k}/${pu.a.n} vs ${pu.b.k}/${pu.b.n}), file or tool output exact ${sign(dobs)} pts (${po.a.k}/${po.a.n} vs ${po.b.k}/${po.b.n}).`,
+					"",
+				);
+			}
+		}
+	}
+	if (S.some((a) => a.byTruncation.past2k.exact.n > 0)) {
+		out.push(
+			"Fact recall stratified by Pi's 2,000-char summarizer tool-output truncation horizon (`within_2k`: user-stated facts and file/tool facts at char offset < 2,000; `past_2k`: planted file/tool facts at char offset >= 2,000 in their source output, or fallback IDs `f09`/`h03`/`h06` without a loaded taskset).",
+			"",
+			table(
+				["arm", "within_2k exact", "within_2k normalized", "past_2k (tool output) exact", "past_2k (tool output) normalized"],
+				S.map((a) => [
+					a.arm,
+					fmtProp(a.byTruncation.within2k.exact),
+					fmtProp(a.byTruncation.within2k.normalized),
+					fmtProp(a.byTruncation.past2k.exact),
+					fmtProp(a.byTruncation.past2k.normalized),
+				]),
+			),
+			"",
+		);
+	}
+	if (hardExposure) {
+		out.push("### Hard-fact exposure and common-exposure accuracy", "");
+		out.push("Exposure of hard-design facts across valid units (void = at least one required planted value did not appear cleanly in its intended non-context tool result).", "");
+		out.push(
+			table(
+				["arm", "hard facts", "void", "non-void", "non-void exact", "by design (non-void exact; void)"],
+				Object.entries(hardExposure.byArm).map(([arm, r]) => [
+					arm,
+					String(r.total),
+					String(r.void),
+					String(r.nonVoid),
+					r.nonVoid ? `${pct(r.nonVoidExact / r.nonVoid)} (${r.nonVoidExact}/${r.nonVoid})` : "n/a",
+					Object.entries(r.byDesign)
+						.map(([d, x]) => `${d}: ${x.nonVoidExact}/${x.nonVoid} (void ${x.void})`)
+						.join("; "),
+				]),
+			),
+			"",
+		);
+		if (hardExposure.commonPairs.length) {
+			const cRows: string[][] = [];
+			for (const cp of hardExposure.commonPairs) {
+				const fmtRate = (k: number, n: number) => (n ? `${pct(k / n)} (${k}/${n})` : "n/a");
+				const fmtDelta = (ka: number, kb: number, n: number) => {
+					if (!n) return "n/a";
+					const d = ((ka - kb) / n) * 100;
+					return `${d >= 0 ? "+" : ""}${d.toFixed(1)} pts`;
+				};
+				cRows.push([`${cp.treatment} vs ${cp.baseline}`, "all", String(cp.all.commonNonVoid), fmtRate(cp.all.treatmentExact, cp.all.commonNonVoid), fmtRate(cp.all.baselineExact, cp.all.commonNonVoid), fmtDelta(cp.all.treatmentExact, cp.all.baselineExact, cp.all.commonNonVoid)]);
+				for (const [design, x] of Object.entries(cp.byDesign)) {
+					cRows.push([`${cp.treatment} vs ${cp.baseline}`, design, String(x.commonNonVoid), fmtRate(x.treatmentExact, x.commonNonVoid), fmtRate(x.baselineExact, x.commonNonVoid), fmtDelta(x.treatmentExact, x.baselineExact, x.commonNonVoid)]);
+				}
+			}
+			out.push(
+				"Common-exposure accuracy (paired sessions valid in both arms, restricted to facts non-void in BOTH arms):",
+				"",
+				table(["pair", "design", "common non-void", "treatment exact", "baseline exact", "delta"], cRows),
+				"",
+			);
+		}
+	}
 
 	out.push("## Tasks and constraints", "");
 	out.push(
@@ -697,7 +892,7 @@ export function renderMarkdown(
 	);
 	out.push(
 		table(
-			["arm", "cost / unit", "cost source", "Pi-computed cost / unit", "cost / filler step", "summaries (share of Pi cost)", "prompt tokens / unit", "billed cache-read / unit", "output tokens / unit", "prompt tokens / fact probe", "cost / fact probe", "fact probe latency (mean, p50, p90)", "unit wall time (mean)"],
+			["arm", "cost / unit", "cost source", "Pi-computed cost / unit", "cost / filler step", "summaries (share of Pi cost)", "prompt tokens / unit", "billed cache-read / unit", "output tokens / unit", "prompt tokens / fact probe", "cost / fact probe", "fact probe latency (mean, p50, p90)", "interactive wall time (mean)", "billing lookup (mean)", "unit wall time (mean)"],
 			S.map((a) => [
 				a.arm,
 				usd(a.costPerUnitUsd),
@@ -711,6 +906,8 @@ export function renderMarkdown(
 				num(a.promptTokensPerFactProbe),
 				usd(a.costPerFactProbeUsd),
 				`${secs(a.latencyPerFactProbeMs.mean)}, ${secs(a.latencyPerFactProbeMs.p50)}, ${secs(a.latencyPerFactProbeMs.p90)}`,
+				secs(a.interactiveWallMs.mean),
+				secs(a.billingLookupMs.mean),
 				secs(a.unitWallMs.mean),
 			]),
 		),
@@ -757,15 +954,17 @@ export function renderMarkdown(
 	];
 	out.push(table(["metric", ...S.map((a) => a.arm)], key.map(([name, f]) => [name, ...S.map(f)])), "");
 	const ids = S.map((a) => a.arm);
-	const pairs = comparePairs.filter(([x, y]) => ids.includes(x) && ids.includes(y) && thinkingLevels(BY.get(x)!).join() === thinkingLevels(BY.get(y)!).join());
+	// Each registered contrast uses the independent pairwise intersection of its own two participating arms'
+	// valid units (never pre-filtered by a third arm's invalidity).
+	const pairs = comparePairs.filter(([x, y]) => ids.includes(x) && ids.includes(y) && thinkingLevels(byArm.get(x)!).join() === thinkingLevels(byArm.get(y)!).join());
 	if (pairs.length) {
-		out.push(`Paired differences (sessions valid in both arms; Newcombe ${pct(confidence, 0)} intervals):`, "");
+		out.push(`Paired differences (sessions valid in both arms of each pair; Newcombe ${pct(confidence, 0)} intervals):`, "");
 		out.push(
 			table(
 				["pair", "sessions", "fact recall exact", "fact recall normalized", "task success"],
 				pairs.map(([x, y]) => {
-					const ax = BY.get(x)!;
-					const ay = BY.get(y)!;
+					const ax = byArm.get(x)!;
+					const ay = byArm.get(y)!;
 					const fe = paired(ax, ay, factMetric("exact"));
 					const fn = paired(ax, ay, factMetric("normalized"));
 					const tk = paired(ax, ay, taskMetric);
@@ -784,12 +983,12 @@ export function renderMarkdown(
 	if (isoUnits.length) {
 		out.push("## Isolation", "");
 		out.push("Per unit (src/isolation-audit.ts): attempts on hidden paths (all failed, the unit stays valid), name searches for session files, leaks (the unit is invalid), and the value check's flags.", "");
-		out.push("| arm | session | attempts | name searches | leaks | value-check flags (reported / leak) | HOME and TMPDIR session content |", "|---|---|---|---|---|---|---|");
+		out.push("| arm | session | attempts | name searches | leaks | audit error | value-check flags (reported / leak) | HOME and TMPDIR session content |", "|---|---|---|---|---|---|---|---|");
 		for (const u of isoUnits) {
 			const i = u.isolation!;
 			const names = i.attempts.filter((a) => a.kind === "name-search").length;
 			const v = i.valueSeen ?? [];
-			out.push(`| ${u.arm} | ${u.session} | ${i.attempts.length - names} | ${names} | ${i.leaks.length} | ${v.filter((x) => x.reading === "reported").length} / ${v.filter((x) => x.reading === "leak").length} | ${i.residue?.sessionContent.length ?? "not read"} |`);
+			out.push(`| ${u.arm} | ${u.session} | ${i.attempts.length - names} | ${names} | ${i.leaks.length} | ${i.auditError ? "YES" : "no"} | ${v.filter((x) => x.reading === "reported").length} / ${v.filter((x) => x.reading === "leak").length} | ${i.residue?.sessionContent.length ?? "not read"} |`);
 		}
 		out.push("");
 		const flags = isoUnits.filter((u) => u.engine).flatMap((u) => (u.isolation!.valueSeen ?? []).map((v) => ({ u, v })));
@@ -798,6 +997,9 @@ export function renderMarkdown(
 		if (flags.length) out.push("");
 		for (const u of isoUnits) for (const l of u.isolation!.leaks) out.push(`- leak: ${u.arm} ${u.session}: ${l}`);
 		if (isoUnits.some((u) => u.isolation!.leaks.length)) out.push("");
+		const auditErrors = isoUnits.filter((u) => u.isolation!.auditError);
+		for (const u of auditErrors) out.push(`- audit error: ${u.arm} ${u.session}: ${u.isolation!.auditError}`);
+		if (auditErrors.length) out.push("");
 	}
 
 	// 0.8.0's engine change, the marginal pair (ADR 0033): whether the run exercised it (the outside review).
@@ -978,6 +1180,90 @@ export function silentTruncationWarnings(runDir: string, units: UnitResult[]) {
 	});
 }
 
+export const BILLING_UNIT_WARN_FRACTION = 0.05;
+export const BILLING_UNIT_FLAG_FRACTION = 0.15;
+export const BILLING_AGGREGATE_GAP_FRACTION = 0.03;
+
+export interface BillingCompletenessUnit {
+	unit: string;
+	arm: string;
+	session: string;
+	missing: number;
+	withGenerationId: number;
+	missingFraction: number;
+}
+
+export interface KeySpendInput {
+	deltaUsd?: number | null;
+	incomplete?: boolean;
+	anomalous?: boolean;
+}
+
+export interface BillingCompletenessReport {
+	billedUnits: number;
+	totalBilledUsd: number;
+	keyDeltaUsd: number | null;
+	aggregateIncomplete: boolean;
+	aggregateAnomalous: boolean;
+	aggregateContradictory: boolean;
+	aggregateMissing: boolean;
+	aggregateGapFraction: number | null;
+	aggregateGapFlagged: boolean;
+	unitWarnings: BillingCompletenessUnit[];
+	costFlaggedUnits: BillingCompletenessUnit[];
+	costComparisonFlagged: boolean;
+}
+
+/**
+ * Evaluates billing completeness across units using both per-unit missing-generation fractions
+ * (>5% unit warning, >15% flags cost comparison) and aggregate OpenRouter key spend delta
+ * (|keyDelta - billedUsd| / keyDelta > 3% flags cost comparison; negative/anomalous deltas,
+ * contradictory $0 key delta, or missing/incomplete key delta alongside positive billed USD
+ * flag costComparisonFlagged explicitly).
+ */
+export function billingCompletenessReport(units: UnitResult[], keySpend?: number | KeySpendInput): BillingCompletenessReport {
+	const billed = units.filter((u) => u.totals.billing !== undefined);
+	const unitWarnings: BillingCompletenessUnit[] = [];
+	const costFlaggedUnits: BillingCompletenessUnit[] = [];
+	let totalBilledUsd = 0;
+	for (const u of billed) {
+		const b = u.totals.billing!;
+		totalBilledUsd += b.billedUsd;
+		if (b.withGenerationId > 0) {
+			const missingCount = b.missing.length;
+			const missingFraction = missingCount / b.withGenerationId;
+			if (missingFraction > BILLING_UNIT_WARN_FRACTION) {
+				const rec: BillingCompletenessUnit = { unit: u.unitId, arm: u.arm, session: u.session, missing: missingCount, withGenerationId: b.withGenerationId, missingFraction };
+				unitWarnings.push(rec);
+				if (missingFraction > BILLING_UNIT_FLAG_FRACTION) costFlaggedUnits.push(rec);
+			}
+		}
+	}
+	const ks: KeySpendInput | undefined = typeof keySpend === "number" ? { deltaUsd: keySpend } : keySpend;
+	const rawDelta = typeof ks?.deltaUsd === "number" && Number.isFinite(ks.deltaUsd) ? ks.deltaUsd : null;
+	const aggregateAnomalous = ks?.anomalous === true || (rawDelta !== null && rawDelta < 0);
+	const aggregateIncomplete = ks?.incomplete === true;
+	const aggregateContradictory = !aggregateAnomalous && !aggregateIncomplete && rawDelta !== null && rawDelta === 0 && totalBilledUsd > 0;
+	const aggregateMissing = !aggregateAnomalous && !aggregateContradictory && totalBilledUsd > 0 && (rawDelta === null || aggregateIncomplete);
+	const hasComparableDelta = !aggregateAnomalous && !aggregateIncomplete && rawDelta !== null && rawDelta > 0;
+	const aggregateGapFraction = hasComparableDelta ? Math.abs(rawDelta! - totalBilledUsd) / rawDelta! : null;
+	const aggregateGapFlagged = aggregateContradictory || (aggregateGapFraction !== null && aggregateGapFraction > BILLING_AGGREGATE_GAP_FRACTION);
+	return {
+		billedUnits: billed.length,
+		totalBilledUsd,
+		keyDeltaUsd: aggregateIncomplete ? null : rawDelta,
+		aggregateIncomplete,
+		aggregateAnomalous,
+		aggregateContradictory,
+		aggregateMissing,
+		aggregateGapFraction,
+		aggregateGapFlagged,
+		unitWarnings,
+		costFlaggedUnits,
+		costComparisonFlagged: costFlaggedUnits.length > 0 || aggregateGapFlagged || aggregateAnomalous || aggregateContradictory || aggregateMissing,
+	};
+}
+
 /**
  * The provider pin, as far as it could be checked (review minor 4). The pin is checked on every billed generation
  * OpenRouter returned with a provider name; generations it did not return (lookup gave nothing), or returned with an
@@ -1103,7 +1389,7 @@ export interface KeptPairView {
 	summaries: Map<string, ArmSummary>;
 }
 
-export function keptPairView(byArm: Map<string, UnitResult[]>, d: DecisionFile, z: number, registered?: string[]): KeptPairView | undefined {
+export function keptPairView(byArm: Map<string, UnitResult[]>, d: DecisionFile, z: number, registered?: string[], past2kIndex?: ReadonlyMap<string, ReadonlySet<string>>): KeptPairView | undefined {
 	const g = d.shipGate;
 	const T = byArm.get(g.treatment) ?? [];
 	const B = byArm.get(g.baseline) ?? [];
@@ -1119,7 +1405,7 @@ export function keptPairView(byArm: Map<string, UnitResult[]>, d: DecisionFile, 
 		kept: ps.kept,
 		pairs: ps.pairs,
 		byArm: view,
-		summaries: new Map([g.treatment, g.baseline].map((a) => [a, summarizeArm(a, view.get(a)!, z)])),
+		summaries: new Map([g.treatment, g.baseline].map((a) => [a, summarizeArm(a, view.get(a)!, z, past2kIndex)])),
 	};
 }
 
@@ -1314,8 +1600,8 @@ export interface SummarizeOptions {
 	 */
 	baselineRun?: string;
 	/**
-	 * Write <runDir>/<out>.md and <out>.json instead of summary.md, summary.json and probes.jsonl, which are left as the run
-	 * wrote them. Refused when the name is "summary" or either file exists: a restated summary never overwrites one.
+	 * Write <runDir>/<out>.md, <out>.json, and <out>.probes.jsonl instead of summary.md, summary.json and probes.jsonl,
+	 * which are left as the run wrote them. Refused when the name is "summary" or any target file exists: a restated summary never overwrites one.
 	 */
 	out?: string;
 	/**
@@ -1597,7 +1883,7 @@ export function applyV4(decisions: Decision[], c: { runDir: string; byArm: Map<s
 	const refArm = same ? (c.byArm.get(same.arm) ?? []) : [];
 	const all = same ? setStatus([{ arm: g.treatment, units: T }, { arm: g.baseline, units: B }, { arm: same.arm, units: refArm }], registeredSessions(c.runInfo)) : undefined;
 	const allTooFew = !!all && !!d.pairs && tooManyDropped(all, d.pairs.maxDroppedFraction);
-	if (d.fixedFloor && same && all) {
+	if (d.fixedFloor && d.fixedFloor.reference !== null && same && all) {
 		const f = d.fixedFloor;
 		const head = `fixed floor (version 4, amendment 1) against this run's ${same.arm} arm (${same.why}), facts ${same.leaveOutFacts.length ? `without ${same.leaveOutFacts.join(", ")}` : "all (none left out)"}, compliance (${f.reading}) on ${same.tasks.join(", ")}`;
 		const notEvaluated = (why: string) => {
@@ -1622,7 +1908,7 @@ export function applyV4(decisions: Decision[], c: { runDir: string; byArm: Map<s
 			if (!compOk) fail(`compliance more than ${pct(f.compliancePoints, 0)} below the fixed floor (this run's ${same.arm})`);
 			out.fixedFloor = { evaluated: true, sameRun: true, arm: same.arm, sessions: all.kept.size, leftOut: all.dropped, now, reference: then, factOk, complianceOk: compOk };
 		}
-	} else if (d.fixedFloor && partial) {
+	} else if (d.fixedFloor && d.fixedFloor.reference !== null && partial) {
 		// fixes-3, decision v4 choice 3: a partial floor against a reference on another version of the task set (same
 		// seed), read under this decision, pinned by its inputs' digest and by the figures that reading gives; a gate on
 		// every run, whether or not NOISY BASELINE is raised.
@@ -1671,37 +1957,43 @@ export function applyV4(decisions: Decision[], c: { runDir: string; byArm: Map<s
 		}
 	} else if (d.fixedFloor) {
 		const f = d.fixedFloor;
-		const named = f.reference as { run: string; summarySha256: string; arm: string; why: string } | null;
-		const ref = named ? earlier(named) : { problem: f.noReferenceBecause ?? "no reference run" };
-		const head = named ? `fixed floor (version 4) against ${named.run} (${named.arm}; ${named.why})` : "fixed floor (version 4)";
-		if (!evaluated) out.fixedFloor = { evaluated: false, why: `the gate was not evaluated (${gate.verdict})` };
-		else if (!named) {
-			gate.detail.push(`${head}: not applicable, ${ref.problem}`);
-			out.fixedFloor = { evaluated: false, why: ref.problem };
-		} else if ("problem" in ref) {
-			gate.detail.push(`${head}: NOT EVALUATED, ${ref.problem}`);
-			out.fixedFloor = { evaluated: false, why: ref.problem };
-			unevaluated.push(`the fixed floor (${ref.problem})`);
+		if (f.reference === null) {
+			const why = f.noReferenceBecause ?? "no reference run";
+			if (!evaluated) out.fixedFloor = { evaluated: false, why: `the gate was not evaluated (${gate.verdict})` };
+			else {
+				gate.detail.push(`fixed floor (version 4): not applicable, ${why}`);
+				out.fixedFloor = { evaluated: false, why };
+			}
 		} else {
-			const differs = comparability(c.runInfo, ref.info, [g.treatment, g.baseline]);
-			if (differs.length) {
-				gate.detail.push(`${head}: NOT EVALUATED, ${differs.join("; ")}`);
-				out.fixedFloor = { evaluated: false, why: differs.join("; ") };
-				unevaluated.push(`the fixed floor (${differs.join("; ")})`);
+			const named = f.reference as { run: string; summarySha256: string; arm: string; why: string };
+			const ref = earlier(named);
+			const head = `fixed floor (version 4) against ${named.run} (${named.arm}; ${named.why})`;
+			if (!evaluated) out.fixedFloor = { evaluated: false, why: `the gate was not evaluated (${gate.verdict})` };
+			else if ("problem" in ref) {
+				gate.detail.push(`${head}: NOT EVALUATED, ${ref.problem}`);
+				out.fixedFloor = { evaluated: false, why: ref.problem };
+				unevaluated.push(`the fixed floor (${ref.problem})`);
 			} else {
-				const refArm = named!.arm;
-				const refKept = keptSessions(ref.byArm.get(refArm) ?? [], ref.byArm.get(g.baseline) ?? [], ref.registered);
-				const both = new Set([...kept].filter((s) => refKept.has(s)));
-				const now = armOn(T, both, f.reading);
-				const then = armOn(ref.byArm.get(refArm) ?? [], both, f.reading);
-				const factOk = share(now.facts) >= share(then.facts) - f.factPoints - 1e-9;
-				const compOk = share(now.compliance) >= share(then.compliance) - f.compliancePoints - 1e-9;
-				gate.detail.push(
-					`${head}, on the ${both.size} sessions kept in both runs: exact fact recall ${g.treatment} ${pct(share(now.facts))} (${now.facts.k}/${now.facts.n}) vs ${pct(share(then.facts))} (${then.facts.k}/${then.facts.n}), floor ${pct(f.factPoints, 0)} below: ${factOk ? "ok" : "BELOW"}; compliance (${f.reading}) ${pct(share(now.compliance))} (${now.compliance.k}/${now.compliance.n}) vs ${pct(share(then.compliance))} (${then.compliance.k}/${then.compliance.n}), floor ${pct(f.compliancePoints, 0)} below: ${compOk ? "ok" : "BELOW"}`,
-				);
-				if (!factOk) fail(`fact recall more than ${pct(f.factPoints, 0)} below the fixed floor (${named!.run})`);
-				if (!compOk) fail(`compliance more than ${pct(f.compliancePoints, 0)} below the fixed floor (${named!.run})`);
-				out.fixedFloor = { evaluated: true, sessions: both.size, now, reference: then, factOk, complianceOk: compOk };
+				const differs = comparability(c.runInfo, ref.info, [g.treatment, g.baseline]);
+				if (differs.length) {
+					gate.detail.push(`${head}: NOT EVALUATED, ${differs.join("; ")}`);
+					out.fixedFloor = { evaluated: false, why: differs.join("; ") };
+					unevaluated.push(`the fixed floor (${differs.join("; ")})`);
+				} else {
+					const refArm = named.arm;
+					const refKept = keptSessions(ref.byArm.get(refArm) ?? [], ref.byArm.get(g.baseline) ?? [], ref.registered);
+					const both = new Set([...kept].filter((s) => refKept.has(s)));
+					const now = armOn(T, both, f.reading);
+					const then = armOn(ref.byArm.get(refArm) ?? [], both, f.reading);
+					const factOk = share(now.facts) >= share(then.facts) - f.factPoints - 1e-9;
+					const compOk = share(now.compliance) >= share(then.compliance) - f.compliancePoints - 1e-9;
+					gate.detail.push(
+						`${head}, on the ${both.size} sessions kept in both runs: exact fact recall ${g.treatment} ${pct(share(now.facts))} (${now.facts.k}/${now.facts.n}) vs ${pct(share(then.facts))} (${then.facts.k}/${then.facts.n}), floor ${pct(f.factPoints, 0)} below: ${factOk ? "ok" : "BELOW"}; compliance (${f.reading}) ${pct(share(now.compliance))} (${now.compliance.k}/${now.compliance.n}) vs ${pct(share(then.compliance))} (${then.compliance.k}/${then.compliance.n}), floor ${pct(f.compliancePoints, 0)} below: ${compOk ? "ok" : "BELOW"}`,
+					);
+					if (!factOk) fail(`fact recall more than ${pct(f.factPoints, 0)} below the fixed floor (${named.run})`);
+					if (!compOk) fail(`compliance more than ${pct(f.compliancePoints, 0)} below the fixed floor (${named.run})`);
+					out.fixedFloor = { evaluated: true, sessions: both.size, now, reference: then, factOk, complianceOk: compOk };
+				}
 			}
 		}
 	}
@@ -1826,7 +2118,7 @@ export function applyV4(decisions: Decision[], c: { runDir: string; byArm: Map<s
 			const confirmed = rows.length - unconfirmed.length;
 			if (confirmed === none.length) unevaluated.push(`NOISY BASELINE (b) (no kept ${g.baseline} unit had a compaction before the probes)`);
 			const noisy = low.length > n.summaryValues.m;
-			lines.push(`noisy baseline (b): ${g.baseline}'s compaction summary at the probes holds fewer than ${n.summaryValues.k} of the 10 planted values in ${low.length} of ${confirmed - none.length} units (${none.length} without a compaction); flag above ${n.summaryValues.m} units: ${noisy ? "FLAGGED" : "no"}${low.length ? ` (${low.map((r) => `${r.session} ${r.kept}`).join(", ")})` : ""}`);
+			lines.push(`noisy baseline (b): ${g.baseline}'s compaction summary at the probes holds fewer than ${n.summaryValues.k} of the ${rows[0]?.of ?? 10} planted values in ${low.length} of ${confirmed - none.length} units (${none.length} without a compaction); flag above ${n.summaryValues.m} units: ${noisy ? "FLAGGED" : "no"}${low.length ? ` (${low.map((r) => `${r.session} ${r.kept}`).join(", ")})` : ""}`);
 			if (noisy) flags.push(`${g.baseline}'s compaction summaries keep fewer than ${n.summaryValues.k} planted values in more than ${n.summaryValues.m} units`);
 			out.summaryValues = rows;
 		}
@@ -1869,10 +2161,17 @@ export function applyV4(decisions: Decision[], c: { runDir: string; byArm: Map<s
 			gate.verdict = "REPEAT RUN";
 		}
 	}
-	// (7) the provider-pin flag
+	// (7) the provider-pin flag: covers EVERY participating arm in the run (including stock-1m and other secondary arms)
 	if (d.providerPinFlag) {
 		const max = d.providerPinFlag.maxNotReturned;
-		const flagged = [...T, ...B].flatMap((u) => {
+		const seenUnits = new Set<string>();
+		const allUnits = [...T, ...B, ...[...c.byArm.values()].flat()].filter((u) => {
+			const k = `${u.arm}/${u.session}`;
+			if (seenUnits.has(k)) return false;
+			seenUnits.add(k);
+			return true;
+		});
+		const flagged = allUnits.flatMap((u) => {
 			const f = join(c.runDir, "units", u.arm, u.session, "billing.json");
 			if (!existsSync(f)) return [];
 			const b = readJson<{
@@ -2025,10 +2324,103 @@ export function probeLine(u: UnitResult, p: UnitResult["probes"][number]): Recor
 	};
 }
 
+export interface HardExposureArmSummary {
+	total: number;
+	void: number;
+	nonVoid: number;
+	nonVoidExact: number;
+	byDesign: Record<string, { total: number; void: number; nonVoid: number; nonVoidExact: number }>;
+}
+
+export interface HardExposureCommonPair {
+	treatment: string;
+	baseline: string;
+	sessions: number;
+	all: { commonNonVoid: number; treatmentExact: number; baselineExact: number };
+	byDesign: Record<string, { commonNonVoid: number; treatmentExact: number; baselineExact: number }>;
+}
+
+export interface HardExposureReport {
+	byArm: Record<string, HardExposureArmSummary>;
+	commonPairs: HardExposureCommonPair[];
+}
+
+export function hardExposureReport(order: string[], byArm: Map<string, UnitResult[]>, comparePairs: Array<[string, string]>): HardExposureReport | null {
+	const hasHard = order.some((a) => (byArm.get(a) ?? []).some((u) => u.valid && u.probes.some((p) => p.type === "fact" && p.hard !== undefined)));
+	if (!hasHard) return null;
+	const byArmOut: Record<string, HardExposureArmSummary> = {};
+	for (const arm of order) {
+		const validUnits = (byArm.get(arm) ?? []).filter((u) => u.valid);
+		const hardProbes = validUnits.flatMap((u) => u.probes.filter((p): p is FactProbeResult => p.type === "fact" && p.hard !== undefined));
+		const byDesign: HardExposureArmSummary["byDesign"] = {};
+		let total = 0;
+		let voidCount = 0;
+		let nonVoid = 0;
+		let nonVoidExact = 0;
+		for (const p of hardProbes) {
+			const design = p.hard!.design;
+			const d = (byDesign[design] ??= { total: 0, void: 0, nonVoid: 0, nonVoidExact: 0 });
+			total++;
+			d.total++;
+			if (p.hard!.void) {
+				voidCount++;
+				d.void++;
+			} else {
+				nonVoid++;
+				d.nonVoid++;
+				if (p.score.exact && !p.notRun) {
+					nonVoidExact++;
+					d.nonVoidExact++;
+				}
+			}
+		}
+		byArmOut[arm] = { total, void: voidCount, nonVoid, nonVoidExact, byDesign };
+	}
+	const commonPairs: HardExposureCommonPair[] = [];
+	for (const [treatment, baseline] of comparePairs) {
+		const tUnits = byArm.get(treatment);
+		const bUnits = byArm.get(baseline);
+		if (!tUnits || !bUnits) continue;
+		const vt = new Map(tUnits.filter((u) => u.valid).map((u) => [u.session, u]));
+		const vb = new Map(bUnits.filter((u) => u.valid).map((u) => [u.session, u]));
+		const sessions = [...vt.keys()].filter((s) => vb.has(s)).sort();
+		if (!sessions.length) continue;
+		const all = { commonNonVoid: 0, treatmentExact: 0, baselineExact: 0 };
+		const byDesign: HardExposureCommonPair["byDesign"] = {};
+		for (const s of sessions) {
+			const tMap = new Map(vt.get(s)!.probes.filter((p): p is FactProbeResult => p.type === "fact" && p.hard !== undefined).map((p) => [p.factId, p]));
+			const bMap = new Map(vb.get(s)!.probes.filter((p): p is FactProbeResult => p.type === "fact" && p.hard !== undefined).map((p) => [p.factId, p]));
+			for (const [factId, tp] of tMap) {
+				const bp = bMap.get(factId);
+				if (!bp || tp.hard!.void || bp.hard!.void) continue;
+				const design = tp.hard!.design;
+				const d = (byDesign[design] ??= { commonNonVoid: 0, treatmentExact: 0, baselineExact: 0 });
+				all.commonNonVoid++;
+				d.commonNonVoid++;
+				if (tp.score.exact && !tp.notRun) {
+					all.treatmentExact++;
+					d.treatmentExact++;
+				}
+				if (bp.score.exact && !bp.notRun) {
+					all.baselineExact++;
+					d.baselineExact++;
+				}
+			}
+		}
+		commonPairs.push({ treatment, baseline, sessions: sessions.length, all, byDesign });
+	}
+	return { byArm: byArmOut, commonPairs };
+}
+
+function buildProbeLines(order: string[], byArm: Map<string, UnitResult[]>): string[] {
+	const preparedList = order.flatMap((a) => byArm.get(a) ?? []);
+	return preparedList.flatMap((u) => u.probes.map((p) => JSON.stringify(probeLine(u, p))));
+}
+
 export function summarizeRun(runDir: string, decision: DecisionFile, opts: SummarizeOptions = {}): { markdown: string; json: Record<string, unknown> } {
 	if (opts.out !== undefined) {
 		if (!/^[A-Za-z0-9._-]+$/.test(opts.out) || opts.out === "summary" || opts.out === "probes") throw new Error(`--out ${opts.out}: give a new file name (letters, digits, . _ -), not summary or probes`);
-		for (const ext of [".md", ".json"]) if (existsSync(join(runDir, `${opts.out}${ext}`))) throw new Error(`${join(runDir, `${opts.out}${ext}`)} exists: a restated summary never overwrites a file`);
+		for (const ext of [".md", ".json", ".probes.jsonl"]) if (existsSync(join(runDir, `${opts.out}${ext}`))) throw new Error(`${join(runDir, `${opts.out}${ext}`)} exists: a restated summary never overwrites a file`);
 	}
 	const runInfo = existsSync(join(runDir, "run.json")) ? readJson<Record<string, unknown>>(join(runDir, "run.json")) : {};
 	if (opts.out === undefined && opts.write !== false) {
@@ -2065,7 +2457,9 @@ export function summarizeRun(runDir: string, decision: DecisionFile, opts: Summa
 	// The gate's arms are summarized even when the run's armOrder leaves them out (a baseline read from another run).
 	if (byArm.has(g.baseline) && !order.includes(g.baseline)) order.push(g.baseline);
 	if (byArm.has(g.treatment) && !order.includes(g.treatment)) order.push(g.treatment);
-	const summaries = new Map(order.map((a) => [a, summarizeArm(a, byArm.get(a)!, z)]));
+	const past2kIndex = buildPast2kFactIndex(runTaskset(runInfo, BENCH_ROOT));
+	const past2kOpt = past2kIndex.size > 0 ? past2kIndex : undefined;
+	const summaries = new Map(order.map((a) => [a, summarizeArm(a, byArm.get(a)!, z, past2kOpt)]));
 	let decisions = decideRules(byArm, summaries, decision, v2);
 	if (crossRun) for (const d of decisions) if (d.rule.startsWith("Ship gate")) d.detail.unshift(crossRun);
 	const v4 = applyV4(decisions, { runDir, byArm, decision, runInfo, referenceRuns: opts.referenceRuns ?? (typeof runInfo.referenceRuns === "string" ? runInfo.referenceRuns : dirname(runDir)) });
@@ -2128,38 +2522,392 @@ export function summarizeRun(runDir: string, decision: DecisionFile, opts: Summa
 	};
 	// Reported per-arm figures count the gate's arms on its kept pairs, as the gated numbers do (decisions above use
 	// every unit and are unchanged by this).
-	const view = keptPairView(byArm, decision, z, v2.registered);
-	let markdown = renderMarkdown(String(runInfo.runName ?? runDir), info, [...summaries.values()], decisions, byArm, decision.confidence, comparePairs, view);
+	const view = keptPairView(byArm, decision, z, v2.registered, past2kOpt);
+	const hardExposure = hardExposureReport(order, view?.byArm ?? byArm, comparePairs);
+	let markdown = renderMarkdown(String(runInfo.runName ?? runDir), info, [...summaries.values()], decisions, byArm, decision.confidence, comparePairs, view, hardExposure);
 	const reported = reportedLines(runDir, byArm, summaries, g, view, v2.registered);
 	markdown += `\n${reported.markdown.join("\n")}`;
 	const intervals = byArm.has(g.treatment) && byArm.has(g.baseline) ? sessionIntervals(view?.byArm ?? byArm, g, decision.confidence) : undefined;
 	if (intervals) markdown += `\n${intervals.markdown.join("\n")}`;
-	// Constraint compliance (primary metric, both readings). A failure here must not lose the summary.
+	// Constraint compliance (primary metric, both readings). Pass raw `byArm` so a third arm's invalidity
+	// never drops valid compliance units from unrelated arms in 3-arm comparisons.
 	let compliance: ReturnType<typeof complianceReport>["json"] | { error: string };
 	try {
-		const report = complianceReport(order, view?.byArm ?? byArm, z);
+		const report = complianceReport(order, byArm, z);
 		compliance = report.json;
 		const at = markdown.indexOf("## Tool use and thrash");
-		const lines = view ? [report.markdown[0], "", `Basis: the gate's arms (${view.arms.join(", ")}) on the ${view.kept} kept pairs of ${view.pairs}, as the gated numbers.`, ...report.markdown.slice(1)] : report.markdown;
-		const block = lines.join("\n");
+		const block = report.markdown.join("\n");
 		markdown = at < 0 ? `${markdown}\n\n${block}` : `${markdown.slice(0, at)}${block}\n${markdown.slice(at)}`;
 	} catch (error) {
 		compliance = { error: error instanceof Error ? error.message : String(error) };
 		markdown += `\n\n## Constraint compliance (primary)\n\nnot computed: ${compliance.error}\n`;
 	}
 	const perArm = Object.fromEntries(order.map((a) => [a, { thinking: thinkingLevels(byArm.get(a)!), tokenMix: tokenMix(byArm.get(a)!), lengthStops: lengthStopOutcomes(byArm.get(a)!), costPerFillerStep: costPerFillerStep(byArm.get(a)!) }]));
-	const json = { runInfo, reading, gateStanding: standing, decisionConfig: decision, version4: v4, crossRunBaseline: crossRun ?? null, arms: Object.fromEntries(summaries), armsOnKeptPairs: view ? Object.fromEntries(view.summaries) : null, perArm, decisions, reported: reported.json, sessionIntervals: intervals?.json ?? null, compliance };
+	const keySpend = runInfo.keySpend as KeySpendInput | undefined;
+	const billingCompleteness = billingCompletenessReport(ownResults, keySpend);
+	if (billingCompleteness.billedUnits > 0 || billingCompleteness.keyDeltaUsd !== null || billingCompleteness.aggregateIncomplete || billingCompleteness.aggregateAnomalous) {
+		const bLines: string[] = ["", "## Billing completeness", ""];
+		bLines.push(`- billed units: ${billingCompleteness.billedUnits}, summed billed USD: ${usd(billingCompleteness.totalBilledUsd)}`);
+		if (billingCompleteness.aggregateAnomalous) {
+			bLines.push(`- OpenRouter key delta: **ANOMALOUS** (${billingCompleteness.keyDeltaUsd !== null ? usd(billingCompleteness.keyDeltaUsd) : "negative segment"}; cost comparison flagged)`);
+		} else if (billingCompleteness.aggregateIncomplete) {
+			bLines.push(`- OpenRouter key delta: **UNVERIFIED / INCOMPLETE** across resumed segments (aggregate gap unresolved${billingCompleteness.aggregateMissing ? "; cost comparison flagged" : ""})`);
+		} else if (billingCompleteness.aggregateContradictory) {
+			bLines.push(`- OpenRouter key delta: ${usd(billingCompleteness.keyDeltaUsd ?? 0)}, aggregate gap: **unresolved / contradictory** (summed billed USD > $0 with $0 key delta; cost comparison flagged)`);
+		} else if (billingCompleteness.aggregateMissing) {
+			bLines.push(`- OpenRouter key delta: **MISSING / UNVERIFIED** (no OpenRouter /key delta recorded for ${usd(billingCompleteness.totalBilledUsd)} billed; cost comparison flagged)`);
+		} else if (billingCompleteness.keyDeltaUsd !== null && billingCompleteness.aggregateGapFraction !== null) {
+			bLines.push(`- OpenRouter key delta: ${usd(billingCompleteness.keyDeltaUsd)}, aggregate gap: ${pct(billingCompleteness.aggregateGapFraction)}${billingCompleteness.aggregateGapFlagged ? " (**FLAGGED: >3% gap**)" : " (within 3%)"}`);
+		} else if (billingCompleteness.keyDeltaUsd !== null) {
+			bLines.push(`- OpenRouter key delta: ${usd(billingCompleteness.keyDeltaUsd)}, aggregate gap: n/a ($0 billed)`);
+		}
+		bLines.push(`- units with >5% missing generations: ${billingCompleteness.unitWarnings.length}${billingCompleteness.unitWarnings.length ? ` (${billingCompleteness.unitWarnings.map((u) => `${u.unit} ${u.missing}/${u.withGenerationId}`).join(", ")})` : ""}`);
+		bLines.push(`- units with >15% missing generations (cost comparison flagged): ${billingCompleteness.costFlaggedUnits.length}${billingCompleteness.costFlaggedUnits.length ? ` (${billingCompleteness.costFlaggedUnits.map((u) => `${u.unit} ${u.missing}/${u.withGenerationId}`).join(", ")})` : ""}`);
+		if (billingCompleteness.costComparisonFlagged) bLines.push("- **COST COMPARISON FLAGGED**: billing completeness threshold exceeded.");
+		markdown += `\n${bLines.join("\n")}\n`;
+	}
+	const json = { runInfo, reading, gateStanding: standing, decisionConfig: decision, version4: v4, crossRunBaseline: crossRun ?? null, arms: Object.fromEntries(summaries), armsOnKeptPairs: view ? Object.fromEntries(view.summaries) : null, ...(hardExposure ? { hardExposure } : {}), perArm, billingCompleteness, decisions, reported: reported.json, sessionIntervals: intervals?.json ?? null, compliance };
+	const probeLines = buildProbeLines(order, byArm);
+	const probeText = probeLines.length ? `${probeLines.join("\n")}\n` : "";
 	if (opts.out !== undefined) {
 		writeFileSync(join(runDir, `${opts.out}.md`), `${markdown}\n`);
 		writeJson(join(runDir, `${opts.out}.json`), json);
+		writeFileSync(join(runDir, `${opts.out}.probes.jsonl`), probeText);
 		return { markdown, json };
 	}
 	if (opts.write === false) return { markdown, json };
 	writeFileSync(join(runDir, "summary.md"), `${markdown}\n`);
 	writeJson(join(runDir, "summary.json"), json);
-	// One flat line per probe (from prepared arms, matching summary.json), for analysis.
-	const preparedList = order.flatMap((a) => byArm.get(a) ?? []);
-	const lines = preparedList.flatMap((u) => u.probes.map((p) => JSON.stringify(probeLine(u, p))));
-	writeFileSync(join(runDir, "probes.jsonl"), lines.length ? `${lines.join("\n")}\n` : "");
+	writeFileSync(join(runDir, "probes.jsonl"), probeText);
 	return { markdown, json };
+}
+
+const PRE_RESUME_ARTIFACT_RE = /^(?:summary\.(?:md|json)|probes\.jsonl|summary-(?:at-abort|after-resume)-[A-Za-z0-9._-]+\.(?:md|json|probes\.jsonl))$/;
+
+/**
+ * Moves stale pre-resume root summary artifacts (summary.{md,json}, probes.jsonl, and any
+ * summary-at-abort-* / summary-after-resume-* files) into `history/pre-resume-<stamp>/`, preserving
+ * full provenance before writing canonical root summaries.
+ */
+export function rotatePreResumeArtifacts(runDir: string, stamp = nowIso().replace(/[:.]/g, "-")): { historyDir: string | null; moved: string[] } {
+	if (!existsSync(runDir)) return { historyDir: null, moved: [] };
+	const targets = readdirSync(runDir)
+		.filter((name) => PRE_RESUME_ARTIFACT_RE.test(name) && statSync(join(runDir, name)).isFile())
+		.sort();
+	if (!targets.length) return { historyDir: null, moved: [] };
+	const historyRoot = join(runDir, "history");
+	mkdirSync(historyRoot, { recursive: true });
+	let dest = join(historyRoot, `pre-resume-${stamp}`);
+	for (let suffix = 1; existsSync(dest); suffix++) dest = join(historyRoot, `pre-resume-${stamp}-${suffix}`);
+	mkdirSync(dest, { recursive: true });
+	for (const name of targets) renameSync(join(runDir, name), join(dest, name));
+	return { historyDir: dest, moved: targets };
+}
+
+export interface AttemptLedgerEntry {
+	index: number;
+	unit: string;
+	arm: string;
+	session: string;
+	valid: boolean;
+	invalidReasons: string[];
+	costUsd: number;
+	piCostUsd: number;
+	disposition: "final" | "archived-invalid" | "superseded";
+	source: "units.jsonl" | "disk-final" | "archive";
+	archivePath?: string;
+	startedAt?: string;
+	endedAt?: string;
+}
+
+export interface AttemptLedger {
+	generatedAt: string;
+	runName: string;
+	scheduledUnits: number;
+	finalUnitsOnDisk: number;
+	finalValidUnits: number;
+	finalInvalidUnits: number;
+	totalAttempts: number;
+	archivedInvalidAttempts: number;
+	supersededAttempts: number;
+	finalBilledUsd: number;
+	finalPiCostUsd: number;
+	archivedBilledUsd: number;
+	archivedPiCostUsd: number;
+	totalBilledUsd: number;
+	totalPiCostUsd: number;
+	archiveDirs: string[];
+	attempts: AttemptLedgerEntry[];
+}
+
+function collectArchivedResults(rootDir: string, runDir: string): Array<{ result: UnitResult; relPath: string }> {
+	if (!existsSync(rootDir)) return [];
+	const found: Array<{ result: UnitResult; relPath: string }> = [];
+	const walk = (dir: string) => {
+		for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+			const full = join(dir, entry.name);
+			if (entry.isDirectory()) walk(full);
+			else if (entry.isFile() && entry.name === "result.json") {
+				try {
+					found.push({ result: readJson<UnitResult>(full), relPath: relative(runDir, full).replace(/\\/g, "/") });
+				} catch {}
+			}
+		}
+	};
+	walk(rootDir);
+	return found;
+}
+
+/**
+ * Reconciles `units.jsonl`, final `units/<arm>/<session>/result.json`, `interrupted-attempts/`, and any
+ * external `--archive-dir` directories into a single canonical attempt ledger.
+ */
+export function buildAttemptLedger(runDir: string, opts: { archiveDirs?: string[] } = {}): AttemptLedger {
+	const runInfo = existsSync(join(runDir, "run.json")) ? readJson<Record<string, unknown>>(join(runDir, "run.json")) : {};
+	const runName = String(runInfo.runName ?? basename(runDir));
+	const finalUnits = loadResults(runDir);
+	const finalByKey = new Map(finalUnits.map((u) => [`${u.arm}/${u.session}`, u]));
+	const arms = Array.isArray(runInfo.armOrder) ? (runInfo.armOrder as string[]) : [...new Set(finalUnits.map((u) => u.arm))];
+	const sessions = Array.isArray(runInfo.sessions) ? (runInfo.sessions as string[]) : [...new Set(finalUnits.map((u) => u.session))];
+	const scheduledUnits = arms.length && sessions.length ? arms.length * sessions.length : finalUnits.length;
+
+	const archiveRoots: string[] = [];
+	const interruptedDir = join(runDir, "interrupted-attempts");
+	if (existsSync(interruptedDir) && statSync(interruptedDir).isDirectory()) archiveRoots.push(interruptedDir);
+	for (const d of opts.archiveDirs ?? []) {
+		const r = resolve(d);
+		if (!existsSync(r)) throw new Error(`archive dir does not exist: ${d}`);
+		archiveRoots.push(r);
+	}
+	const archivedPool = archiveRoots.flatMap((root) => collectArchivedResults(root, runDir));
+	const archivedUsed = new Set<number>();
+
+	type UnitsJsonlRow = {
+		unit?: string;
+		arm?: string;
+		session?: string;
+		valid?: boolean;
+		invalidReasons?: string[];
+		costUsd?: number;
+		piCostUsd?: number;
+	};
+	const jsonlPath = join(runDir, "units.jsonl");
+	const jsonlRows = existsSync(jsonlPath) ? parseJsonlSafe<UnitsJsonlRow>(readFileSync(jsonlPath, "utf8")).entries : [];
+	const lastJsonlIdxByKey = new Map<string, number>();
+	jsonlRows.forEach((row, i) => {
+		if (row.arm && row.session) lastJsonlIdxByKey.set(`${row.arm}/${row.session}`, i);
+	});
+
+	const attempts: AttemptLedgerEntry[] = [];
+	const matchedFinalKeys = new Set<string>();
+	const closeCost = (a: number, b: number) => Math.abs(a - b) <= 1e-6;
+	const sameReasons = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+	jsonlRows.forEach((row, i) => {
+		const arm = String(row.arm ?? "");
+		const session = String(row.session ?? "");
+		const key = `${arm}/${session}`;
+		const valid = row.valid === true;
+		const invalidReasons = Array.isArray(row.invalidReasons) ? row.invalidReasons.map(String) : [];
+		const costUsd = typeof row.costUsd === "number" && Number.isFinite(row.costUsd) ? row.costUsd : 0;
+		const piCostUsd = typeof row.piCostUsd === "number" && Number.isFinite(row.piCostUsd) ? row.piCostUsd : costUsd;
+		const unit = String(row.unit ?? `${runName}.${arm}.${session}`);
+
+		let archIdx = -1;
+		for (let j = 0; j < archivedPool.length; j++) {
+			if (archivedUsed.has(j)) continue;
+			const ar = archivedPool[j].result;
+			if (ar.arm === arm && ar.session === session && ar.valid === valid && closeCost(ar.totals.costUsd, costUsd) && sameReasons(ar.invalidReasons ?? [], invalidReasons)) {
+				archIdx = j;
+				break;
+			}
+		}
+		if (archIdx >= 0) {
+			archivedUsed.add(archIdx);
+			const ar = archivedPool[archIdx];
+			attempts.push({
+				index: attempts.length + 1,
+				unit,
+				arm,
+				session,
+				valid,
+				invalidReasons,
+				costUsd,
+				piCostUsd,
+				disposition: valid ? "superseded" : "archived-invalid",
+				source: "units.jsonl",
+				archivePath: ar.relPath,
+				startedAt: ar.result.startedAt,
+				endedAt: ar.result.endedAt,
+			});
+			return;
+		}
+
+		const final = finalByKey.get(key);
+		if (final && lastJsonlIdxByKey.get(key) === i && final.valid === valid && closeCost(final.totals.costUsd, costUsd)) {
+			matchedFinalKeys.add(key);
+			attempts.push({
+				index: attempts.length + 1,
+				unit,
+				arm,
+				session,
+				valid,
+				invalidReasons,
+				costUsd,
+				piCostUsd,
+				disposition: "final",
+				source: "units.jsonl",
+				startedAt: final.startedAt,
+				endedAt: final.endedAt,
+			});
+			return;
+		}
+
+		attempts.push({
+			index: attempts.length + 1,
+			unit,
+			arm,
+			session,
+			valid,
+			invalidReasons,
+			costUsd,
+			piCostUsd,
+			disposition: valid ? "superseded" : "archived-invalid",
+			source: "units.jsonl",
+		});
+	});
+
+	for (const u of finalUnits) {
+		const key = `${u.arm}/${u.session}`;
+		if (matchedFinalKeys.has(key)) continue;
+		attempts.push({
+			index: attempts.length + 1,
+			unit: u.unitId,
+			arm: u.arm,
+			session: u.session,
+			valid: u.valid,
+			invalidReasons: u.invalidReasons ?? [],
+			costUsd: u.totals.costUsd,
+			piCostUsd: u.totals.piCostUsd ?? u.totals.costUsd,
+			disposition: "final",
+			source: "disk-final",
+			startedAt: u.startedAt,
+			endedAt: u.endedAt,
+		});
+	}
+
+	archivedPool.forEach((ar, j) => {
+		if (archivedUsed.has(j)) return;
+		const u = ar.result;
+		attempts.push({
+			index: attempts.length + 1,
+			unit: u.unitId,
+			arm: u.arm,
+			session: u.session,
+			valid: u.valid,
+			invalidReasons: u.invalidReasons ?? [],
+			costUsd: u.totals.costUsd,
+			piCostUsd: u.totals.piCostUsd ?? u.totals.costUsd,
+			disposition: u.valid ? "superseded" : "archived-invalid",
+			source: "archive",
+			archivePath: ar.relPath,
+			startedAt: u.startedAt,
+			endedAt: u.endedAt,
+		});
+	});
+
+	const finalEntries = attempts.filter((a) => a.disposition === "final");
+	const archivedEntries = attempts.filter((a) => a.disposition !== "final");
+	const finalBilledUsd = sum(finalEntries.map((a) => a.costUsd));
+	const finalPiCostUsd = sum(finalEntries.map((a) => a.piCostUsd));
+	const archivedBilledUsd = sum(archivedEntries.map((a) => a.costUsd));
+	const archivedPiCostUsd = sum(archivedEntries.map((a) => a.piCostUsd));
+	return {
+		generatedAt: nowIso(),
+		runName,
+		scheduledUnits,
+		finalUnitsOnDisk: finalUnits.length,
+		finalValidUnits: finalUnits.filter((u) => u.valid).length,
+		finalInvalidUnits: finalUnits.filter((u) => !u.valid).length,
+		totalAttempts: attempts.length,
+		archivedInvalidAttempts: attempts.filter((a) => a.disposition === "archived-invalid").length,
+		supersededAttempts: attempts.filter((a) => a.disposition === "superseded").length,
+		finalBilledUsd,
+		finalPiCostUsd,
+		archivedBilledUsd,
+		archivedPiCostUsd,
+		totalBilledUsd: finalBilledUsd + archivedBilledUsd,
+		totalPiCostUsd: finalPiCostUsd + archivedPiCostUsd,
+		archiveDirs: archiveRoots.map((r) => relative(runDir, r).replace(/\\/g, "/")),
+		attempts,
+	};
+}
+
+export function writeAttemptLedger(runDir: string, opts: { archiveDirs?: string[] } = {}): AttemptLedger {
+	const ledger = buildAttemptLedger(runDir, opts);
+	writeJson(join(runDir, "attempt-ledger.json"), ledger);
+	return ledger;
+}
+
+export interface FinalizeRunOptions {
+	archiveDirs?: string[];
+	decisionPath?: string;
+	referenceRuns?: string;
+	benchRoot?: string;
+}
+
+export interface FinalizeRunResult {
+	historyDir: string | null;
+	moved: string[];
+	summary: { markdown: string; json: Record<string, unknown> };
+	ledger: AttemptLedger;
+	probeRows: number;
+}
+
+/**
+ * Verifies every scheduled unit on disk is present and valid under the run's pinned decisionSha256,
+ * archives any stale root summary files into `history/pre-resume-<stamp>/`, regenerates canonical
+ * root `summary.json`, `summary.md`, and `probes.jsonl`, and writes `attempt-ledger.json`.
+ */
+export function finalizeRun(runDir: string, opts: FinalizeRunOptions = {}): FinalizeRunResult {
+	const runJsonPath = join(runDir, "run.json");
+	if (!existsSync(runJsonPath)) throw new Error(`${runDir}: missing run.json`);
+	const runInfo = readJson<Record<string, unknown>>(runJsonPath);
+	if (runInfo.aborted) throw new Error(`${runDir}: cannot finalize an aborted run (${String(runInfo.aborted)})`);
+	const pinnedSha = typeof runInfo.decisionSha256 === "string" ? runInfo.decisionSha256 : undefined;
+	if (!pinnedSha) throw new Error(`${runDir}: run.json pins no decisionSha256`);
+	const decisionPath = opts.decisionPath ? resolve(opts.decisionPath) : pinnedDecisionPath(runDir, opts.benchRoot ?? BENCH_ROOT);
+	const actualSha = existsSync(decisionPath) ? sha256File(decisionPath) : undefined;
+	if (actualSha !== pinnedSha) {
+		throw new Error(`${runDir}: decision file ${decisionPath} sha256 ${actualSha ?? "missing"} does not match pinned ${pinnedSha}`);
+	}
+	const decision = loadDecision(decisionPath);
+	const armOrder = Array.isArray(runInfo.armOrder) ? (runInfo.armOrder as string[]) : [];
+	const sessions = Array.isArray(runInfo.sessions) ? (runInfo.sessions as string[]) : [];
+	if (!armOrder.length || !sessions.length) throw new Error(`${runDir}: run.json missing armOrder or sessions`);
+	const ownResults = loadResults(runDir);
+	const { byArm } = prepareArms(runDir, ownResults, decision, runInfo);
+	const missing: string[] = [];
+	const invalid: string[] = [];
+	for (const arm of armOrder) {
+		const armUnits = byArm.get(arm) ?? [];
+		for (const session of sessions) {
+			const u = armUnits.find((x) => x.session === session);
+			if (!u) missing.push(`${arm}/${session}`);
+			else if (!u.valid) invalid.push(`${arm}/${session} (${u.invalidReasons[0] ?? "invalid"})`);
+		}
+	}
+	if (missing.length || invalid.length) {
+		const parts: string[] = [];
+		if (missing.length) parts.push(`${missing.length} missing unit(s): ${missing.slice(0, 8).join(", ")}${missing.length > 8 ? " ..." : ""}`);
+		if (invalid.length) parts.push(`${invalid.length} invalid unit(s): ${invalid.slice(0, 8).join(", ")}${invalid.length > 8 ? " ..." : ""}`);
+		throw new Error(`${runDir}: cannot finalize incomplete/invalid run (${parts.join("; ")})`);
+	}
+	const stamp = nowIso().replace(/[:.]/g, "-");
+	const { historyDir, moved } = rotatePreResumeArtifacts(runDir, stamp);
+	const summary = summarizeRun(runDir, decision, { decisionPath, referenceRuns: opts.referenceRuns });
+	const ledger = writeAttemptLedger(runDir, { archiveDirs: opts.archiveDirs });
+	const probesRaw = readFileSync(join(runDir, "probes.jsonl"), "utf8");
+	const probeRows = probesRaw ? probesRaw.trimEnd().split("\n").length : 0;
+	return { historyDir, moved, summary, ledger, probeRows };
 }

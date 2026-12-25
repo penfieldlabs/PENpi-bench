@@ -4,7 +4,7 @@
 #   scripts/build-pi.sh <dir> [version]    clone into <dir> (new or empty), check out the pinned commit, build
 #
 # version: 1.1.0 (default; the 0.5.0 gate's stock), 1.4.0 (the 0.6.0 gate's stock), 1.5.0 (the 0.7.0 gate's stock),
-# 1.5.1 (the 0.8.0 gate's stock), or 1.6.0 (the 0.10.0 stock; CI's mock job and the README's quick start).
+# 1.5.1 (the 0.8.0 gate's stock), 1.6.0 (the 0.10.0 stock), or 1.10.0 (the 0.11.x / 0.2.0 stock; CI's mock job).
 #
 # Why not `npm run build`: Pi's `npm run build` regenerates its model data (packages/ai/src/providers/data,
 # gitignored upstream) from live catalogs before compiling. Those catalogs move on after a release: by late October
@@ -51,8 +51,13 @@ case "$version" in
 	PI_COMMIT="faac585884ae2c013a6b1400f3e9e77f10b34bac" # Pi v1.6.0
 	PI_SOURCE_SHA256="14519e288e84e713629b220bb6ade6818e32d4ff23f205fd80a7cc49dedc413e"
 	;;
+1.10.0)
+	# Upstream Pi v1.10.0 release source tarball containing packages/ai/src/providers/data (checked 2026-12-19).
+	PI_COMMIT="23b38e60d3506a7fefc2b31db65e680f4d7a8350" # Pi v1.10.0
+	PI_SOURCE_SHA256="72f70d8e9cfa430a7ab26761655e6e240fb706e7641af8377c481e2166b1a612"
+	;;
 *)
-	echo "unknown version $version (1.1.0, 1.4.0, 1.5.0, 1.5.1 or 1.6.0)" >&2
+	echo "unknown version $version (1.1.0, 1.4.0, 1.5.0, 1.5.1, 1.6.0 or 1.10.0)" >&2
 	exit 1
 	;;
 esac

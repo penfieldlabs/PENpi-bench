@@ -1,102 +1,71 @@
 # The baseline: what "stock" means, and every setting the harness changes
 
-**Stock** is upstream Pi at the commit the candidate is based on, with Pi's defaults, its built-in compaction (an
-LLM summary of older messages when the context nears the window) and no context engine, under the settings below.
-The one that shapes the comparison most is the model's window: it is declared at 200,000 tokens although
-DeepSeek V4.1 Flash (`1,048,576`) and GLM-5.3-Flash (~1M) both accept ~1M tokens, so stock compacts at 183,616 tokens ("The model", below). That is why stock compacts
-in these sessions at all; on the model's real window it would compact 0 times in a session this long. So stock is
-Pi's defaults under a 200k window, not Pi as a user would run this model.
+In the harness CLI and JSON schemas, the baseline arm ID is **`stock`** (and **`stock-1m`** for the native-1M arm). In public prose and tables, this arm is **`Pi v1.10.0`** (or **`Pi v1.10.0 (native 1M)`**) for the `v0.2.0` studies, and **`Pi v1.6.0`** / **`Pi v1.5.0`** / **`Pi v1.4.0`** for historical studies.
 
-The **candidate** is the PENpi release candidate's own build with its built-in context engine on its shipping
-defaults; the harness changes nothing in it beyond the common settings below. It loads only the engine, through the
-build's engine-only entry: its units offer the model seven tools (Pi's four and the engine's three) and no memory
-layer. PENpi as shipped also has Penfield's memory (its tools through MCP, its memory instructions and recalled
-memory in the prompt) and `search_transcript`, which the gate never sees; see METHODS.md for why. (In prototype
-mode, an **engine** arm loads an engine file into the stock build, with compaction off.)
+**`Pi v1.10.0` (`stock`)** is upstream Pi at the exact commit `PENpi v0.11.1` is based on (`23b38e60d3506a7fefc2b31db65e680f4d7a8350`), running with Pi's built-in compaction (an LLM summary of older messages when context nears the declared window) and no context engine, under the shared settings below.
 
-Everything below applies to **both arms**, unless the table says otherwise. Each line is a deliberate change from
-what a user running `pi` in a terminal would get, with the reason. If a change could favour one arm, it says so.
+The setting that shapes every 200k head-to-head comparison most is the **declared context window**:
+- In all four `v0.2.0` studies, the `stock` (`Pi v1.10.0`) and `candidate` (`PENpi v0.11.1`) arms declare a **200,000-token window**, even though `deepseek/deepseek-v4.1-flash-1017` natively accepts **1,048,576 tokens**. Under the 200k ceiling, `Pi v1.10.0` compacts at `183,616` tokens (`200,000 - 16,384`) and `PENpi v0.11.1` performs FIFO context cuts against the same 200k ceiling. That 200k budget is an **imposed context-pressure condition**, not `Pi v1.10.0` at the model's native window.
+- To measure what happens **without** that 200k cap, `v0.2.0` adds a third arm — **`Pi v1.10.0 (native 1M)` (`stock-1m`)** in `configs/arms-0200.json` and `configs/profiles/penpi-0200-stock1m.json` (`allowNoEviction: true`, declared window `1,048,576`). In that 15-session matched-length study, `Pi v1.10.0 (native 1M)` ran with **0 compactions** and achieved **`105/105` (100.0%) exact recall**, beating `PENpi v0.11.1` (`200k`) on exact recall (`102/105`, `97.1%`, with 3 formatting-only misses; normalized tie `105/105` vs. `105/105`) while costing ~57.0% more (`$2.39` vs. `$1.53`) and using ~183.3% more (`2.83×`) prompt tokens (`500.65M` vs. `176.74M` — equivalently, `PENpi v0.11.1` cost ~36.3% lower and used `64.7%` fewer prompt tokens under 91.3–97.5% cache-read reuse). Native-window Pi therefore represents an accurate, higher-cost full-context baseline on sessions that still fit inside 1M tokens.
 
-The 0.7.0 gate adds a third arm, **reference**: the previous PENpi release (0.6.1), configured exactly as the
-candidate (its own build, the engine-only entry, its shipping defaults, nothing else set). Wherever a row below says
-"candidate", it holds for the reference arm too, and "both" means every arm.
+The **`candidate`** arm (`PENpi v0.11.1`, commit `bdc24d3b2be5b9ce5848386b0cca1bdaa9a2b7cb`) runs PENpi's own build with its built-in context engine on shipping defaults; the harness changes nothing in it beyond the common settings below. It loads **only** the context engine through `.pi/extensions/penpi/engine-only.ts` (`--no-extensions`): its units offer the model seven tools (Pi's `read`, `bash`, `edit`, `write` plus the engine's `context_search`, `context_recall`, `context_notes`) and **no persistent memory layer**. Shipped PENpi additionally includes Penfield MCP memory and `search_transcript`, which these studies intentionally disable so cross-session state cannot leak across units. (In prototype mode, an `engine` arm loads an engine file into the Pi build with compaction off.)
 
-## Stock: Pi v1.6.0 (the 0.10.0 head-to-head study)
+Everything below applies to **every arm**, unless the table says otherwise. Each line is a deliberate change from interactive terminal `pi`, with the reason.
 
-For `0.10.0` (`configs/profiles/penpi-0100-vs-stock.json`), stock is upstream Pi `v1.6.0` (`faac585884ae`, the exact
-base commit of PENpi `0.10.0`, built by `scripts/build-pi.sh` with the release's own model data):
+## `Pi v1.10.0` (the `v0.2.0` studies)
 
-- **Settings defaults:** compaction on (`reserveTokens: 16,384`, `keepRecentTokens: 20,000`), `cacheWarming: "idle"`
-  (forced `"off"` by the harness in both arms; PENpi `0.10.0` already defaults `"off"`), `enableInstallTelemetry: true`
-  (forced `false` by the harness in both arms; PENpi `0.10.0` already defaults `false`).
-- **Instruction role:** Pi `v1.6.0` sends OpenRouter reasoning models the system prompt as `system` (`compat.supportsDeveloperRole: false` is still pinned in every model file for consistency across versions).
+For all four `v0.2.0` studies (`penpi-0200-v3-twostep-r3`, `penpi-0200-v3-hard`, `penpi-0200-stock1m`, `penpi-0200-pin-pressure`), the baseline build is upstream **`Pi v1.10.0`** (`23b38e60d3506a7fefc2b31db65e680f4d7a8350`, build tree `c57f63aba1a9a670c1a404ecfcf73efbe6549f80403c68ed4975977f2b0367e7`, built by `scripts/build-pi.sh` with the release's own model data), and the candidate build is **`PENpi v0.11.1`** (`bdc24d3b2be5b9ce5848386b0cca1bdaa9a2b7cb`, build tree `3fcd7f7aacc1d7f0b45071a63ee6b4d8e2981a97f64bc144c5f006e936b54caf`):
 
-## Stock: Pi v1.5.0 (the 0.7.0 gate)
+- **Identical builds across all four studies:** Both complete build trees were verified unchanged before and after every study. Note that the candidate's underlying upstream `package.json` still reports Pi `1.10.0`; its PENpi release tag and commit (`bdc24d3b2be5`) establish its `v0.11.1` identity.
+- **Settings defaults (`configs/arms-0200.json`):** compaction on (`reserveTokens: 16,384`, `keepRecentTokens: 20,000`) for `stock` and `stock-1m`; `cacheWarming: "off"` in all arms; `enableInstallTelemetry: false` in all arms; shared retry policy (`maxRetries: 8`, `baseDelayMs: 2,000`, `maxAgentDelayMs: 30,000`) in all arms; `compat.supportsDeveloperRole: false` in the models config so every arm sends `system`.
 
-Stock moves from Pi v1.4.0 to v1.5.0 (`f9a263655`, built by `scripts/build-pi.sh` with the release's own model data).
-What that changes for stock, from upstream's source:
+## Historical baselines: `Pi v1.6.0` (`v0.1.0`) and `Pi v1.5.0` (`0.7.0`)
 
-- **Settings defaults:** none. `settings-defaults.ts` is the same file in both releases: compaction on, reserve 16,384,
-  keep-recent 20,000, retry 3 / 2,000 / 60,000, cache warming "streaming". Stock still compacts at 183,616 tokens.
-- **The system prompt** is shorter and reworded: about 580 characters less per request, and the edit tool's guidance
-  asks for one call per file with short, unique matches. Every request of every arm built on 1.5.0 carries it; the
-  reference arm (0.6.1, on Pi 1.4.0) carries 1.4.0's.
-- **Tool arguments** are checked by Pi's new schema validator, which converts what it can (a number or a boolean given
-  as a string, a single value where a list is expected) and refuses the rest before the call.
-- **Session writes:** a failed write is rolled back, so later entries never point at one that is not on disk.
-- **Active tools** keep their order as a set: reordering the same names does not change the prompt.
-- **Not used by the bench:** branch summaries (`/tree`), the model catalog (both arms run on the bench's own models
-  file), OAuth, the login dialog and the terminal UI.
+- **`Pi v1.6.0` (`faac585884ae`, `v0.1.0` / PENpi `0.10.0` studies):** Compaction defaults (`16,384` / `20,000`), `cacheWarming: "idle"` forced `"off"` in both arms, `enableInstallTelemetry: true` forced `false` in both arms, `system` role for OpenRouter reasoning models.
+- **`Pi v1.5.0` (`f9a263655`, `0.7.0` gate):** Moved from `Pi v1.4.0` (`4a080252f`); same compaction defaults (`16,384` / `20,000`), shorter system prompt (~580 chars less), schema-validated tool arguments, atomic session rollback, and deterministic active-tool ordering.
 
-## Agent settings (`configs/arms.json`, written to each unit's private `settings.json`)
+## Agent settings (`configs/arms-0200.json`, written to each unit's private `settings.json`)
 
 | setting | Pi default | harness | arms | why |
 |---|---|---|---|---|
-| `compaction.enabled` | `true` | `true` | stock | Pi's default, set explicitly so the harness can check it (`get_state.autoCompactionEnabled`); a unit whose agent reports otherwise is invalid. |
-| `compaction.enabled` | `true` | `false` | engine (file, prototype) | The engine replaces compaction; it refuses to run with compaction on. |
-| `compaction.*` | the build's default | not set | candidate | The candidate's build decides how its engine relates to compaction; the harness does not check it. |
-| `compaction.reserveTokens`, `keepRecentTokens` | 16,384 and 20,000 | not set (defaults) | stock | Stock compacts when the context passes the declared window minus 16,384 (183,616 at the 200k window) and keeps the last ~20,000 tokens. |
-| `cacheWarming` | `"streaming"` (to v1.5.0); `"idle"` (Pi v1.5.1–v1.6.0, PENpi 0.8.0–0.9.0); `"off"` (PENpi 0.10.0+) | `"off"` | both | Background cache-refresh requests while the agent is idle cost money, are not part of the session and depend on timing. Off in both arms, so neither is billed for them. |
-| `enableInstallTelemetry` | `true` (Pi; `false` in PENpi 0.10.0+) | `false` | both | An anonymous version ping after updates. Units run offline and must call nothing but the model. |
-| `quietStartup` | `false` | `true` | both | Startup banner only; RPC mode never shows it to the model. |
-| `retry.maxRetries`, `retry.baseDelayMs`, `retry.maxAgentDelayMs` | 3, 2,000, 60,000 (v1.1.0–v1.6.0) | 8, 2,000, 30,000 (r2, 0.6.0, and 0.10.0, `configs/arms-release-gate-r2.json`; 0.7.0, `configs/archive/arms-release-gate-070.json`) | every arm | The r2 rerun, and the 0.6.0 and 0.10.0 studies, which kept r2's arms file. On 2026-10-25 15 to 30% of replies each hour were 429s, and Pi's default (four 429s in a row end a probe) dropped two pairs. The longer retry budget waits about 150 s before a request gives up, against about 14 s; a failed attempt is dropped from what the model sees, so it changes the waiting, not the context. The same in both arms by construction (`common.settings`); it also covers stock's compaction summary calls. The Oct 18 and Oct 25 runs and the high-thinking run used Pi's default. So for r2 and the 0.6.0, 0.7.0, and 0.10.0 runs, "stock = Pi's defaults" holds except for this row. |
-| engine options | none | none | candidate | Its built-in engine runs exactly as shipped. |
-| engine entry | PENpi's full extension (engine, Penfield memory, MCP) | `-e .pi/extensions/penpi/engine-only.ts` | candidate | The engine alone. Memory would carry facts across sessions and arms; the bench measures the context engine within one session. |
-| engine options | none | `{}` | engine (file, prototype) | None: the engine file runs with its own defaults. |
+| `compaction.enabled` | `true` | `true` | `stock`, `stock-1m` | Pi's default, set explicitly so the harness checks `get_state.autoCompactionEnabled`; a unit reporting otherwise is invalid. |
+| `compaction.enabled` | `true` | `false` | `engine` (file, prototype) | Prototype engine-file arms replace compaction and refuse to run with compaction enabled. |
+| `compaction.*` | build default | not set | `candidate` | The candidate build decides how its built-in engine relates to compaction; the harness verifies zero compaction events and zero summarization requests independently. |
+| `compaction.reserveTokens`, `keepRecentTokens` | `16,384` and `20,000` | not set (defaults) | `stock`, `stock-1m` | `Pi v1.10.0` compacts at declared window minus `16,384` (`183,616` at 200k; `1,032,192` at native 1M, yielding 0 compactions in `stock1m`) and keeps the last ~20,000 tokens. |
+| `cacheWarming` | `"idle"` (Pi v1.5.1+); `"off"` (PENpi 0.10.0+) | `"off"` | all | Idle background cache-warming spends credits outside session turns and depends on timing; disabled identically across all arms. |
+| `enableInstallTelemetry` | `true` (Pi); `false` (PENpi 0.10.0+) | `false` | all | Units run offline (`--unshare-net`) and must emit no telemetry pings. |
+| `quietStartup` | `false` | `true` | all | Suppresses startup banner; RPC mode does not expose it to the model. |
+| `retry.maxRetries`, `retry.baseDelayMs`, `retry.maxAgentDelayMs` | `3`, `2,000`, `60,000` | `8`, `2,000`, `30,000` | all | Shared retry policy across all arms (including Pi compaction summary calls) so transient provider HTTP 429s do not abort units prematurely. On `v3-twostep-r3`, this recovered 16 HTTP 429s (8 per arm) identically. |
+| engine entry & options | full PENpi extension (engine + Penfield MCP) | `-e .pi/extensions/penpi/engine-only.ts`, no custom options | `candidate` | Runs PENpi's shipping context engine alone without Penfield persistent memory so cross-session state cannot leak across units. |
 
 ## Command line and environment (`src/unit.ts`)
 
 | | value | why |
 |---|---|---|
-| `--mode rpc` | | The harness drives the agent over Pi's RPC mode (one prompt at a time, every event recorded). |
-| `--provider`, `--model`, `--thinking` | from the model role | The model under test (below). |
-| `--session-dir` | the unit's own directory | Each unit has a fresh session; the session file is kept as raw data. |
-| `--no-extensions` | | No discovered, configured or built-in extension (so no MCP server and no third-party plugin). A prototype engine arm loads exactly one extension, the generated engine wrapper, with `-e`; the candidate loads exactly one, its build's `.pi/extensions/penpi/engine-only.ts`, with `-e`. |
-| `--no-skills`, `--no-prompt-templates`, `--no-themes` | | Nothing from the machine the benchmark runs on may reach the model. |
-| `--no-context-files` | | No `AGENTS.md` or `CLAUDE.md` is loaded: the scratch repos have none, and the host's must not leak in. |
-| `--no-approve` | | Project-local files are not trusted (nothing in the scratch repo can configure the agent). |
-| `HOME`, `PI_CODING_AGENT_DIR` | private per unit | No global settings, keys or history from the host. |
-| `PENPI_ENGINE_LOG` | `<unit dir>/engine.log` (candidate only) | Switches on the engine's log and its per-request telemetry (status `context-engine.telemetry`). A candidate unit without the log or without cut entries is invalid. |
-| `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1`, `PI_TELEMETRY=0` | | No network activity except model requests (no catalog refresh, no version check, no telemetry headers). |
-| prompt timeout | 900 s per prompt | A prompt that runs longer is aborted and recorded; a probe that ends this way makes the unit invalid. |
+| `--mode rpc` | | Harness drives the agent one prompt at a time over Pi's RPC protocol, logging every event. |
+| `--provider`, `--model`, `--thinking` | from the model role | Model and thinking level under test (`ds-200k` at 200k; `ds-1m` at native 1M for `stock-1m`). |
+| `--session-dir` | unit-private directory | Each unit runs a fresh session whose JSONL is preserved as raw evidence. |
+| `--no-extensions` | | Disables auto-discovered/configured/built-in extensions (no MCP servers, no third-party plugins); `candidate` loads only `-e .pi/extensions/penpi/engine-only.ts` plus the harness tool guard. |
+| `--no-skills`, `--no-prompt-templates`, `--no-themes`, `--no-context-files`, `--no-approve` | | Ensures zero host configuration, `AGENTS.md`, or repo-local trust leaks into any arm. |
+| `HOME`, `PI_CODING_AGENT_DIR`, `TMPDIR` | unit-private directories | Isolated per unit; host-backed `/tmp`, `/var/tmp`, `/dev/shm`, and `$TMPDIR` are wiped at phase boundaries (`post-plant`, `post-replant`, `pre-probes`). |
+| `PENPI_ENGINE_LOG` | `<unit dir>/engine.log` (`candidate` only) | Enables per-request engine telemetry and cut/detector logs; missing/empty log or zero cut entries invalidates a `candidate` unit. |
+| `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1`, `PI_TELEMETRY=0` | | Prevents non-model network traffic. |
+| prompt timeout | `900 s` per prompt | Aborts stalled prompts; decision v4 classifies probe timeouts by cause (model-side vs. infrastructure). |
 
-## The model (`configs/models.openrouter-deepseek-pearl-research-fp4.json`; historical GLM in `configs/models.openrouter-glm.json`)
+## The model (`configs/models.openrouter-deepseek-pearl-research-fp4.json`)
 
 | | value | why |
 |---|---|---|
-| model | **0.10.0:** DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash-1017`) via OpenRouter; **0.5.0–0.6.0:** GLM-5.3-Flash (`z-ai/glm-5.3-flash`) | Fast, low-cost long-context models suitable for 30 paired long sessions per study. |
-| upstream | **0.10.0:** Pearl Research (`pearl-research/fp4`), `allow_fallbacks: false`; **0.5.0–0.6.0:** StreamLake (`streamlake/fp8`), `allow_fallbacks: false` | One provider, one quantization, for every request of both arms. A paid run checks at startup that the pinned tag resolves to a live endpoint at that quantization, and checks every returned OpenRouter generation record for serving provider and endpoint id (`0` off-pin allowed). Generations OpenRouter does not return (`21` of `6,218` on `0.10.0`; `67` on r2) cannot be checked and are explicitly counted in the summary's "Provider pin" table. |
-| declared window | 200,000 tokens (native ~1M: DeepSeek `1,048,576`, GLM ~1M) | Both arms plan for the same window: the engine's default ceiling is 200,000, and stock Pi compacts at declared window minus 16,384. On the real 1M window stock Pi would compact 0 times in a session of this length, and the comparison would not test what happens when content leaves the window. **This is the setting that most shapes the comparison**; see LIMITATIONS.md. |
-| `maxTokens` | 16,384 | Output limit per response, same for both arms. |
-| thinking | `minimal` | Lowest reasoning level accepted for both models (sent as `reasoning.effort: "low"` for DeepSeek where OpenRouter requires it; `-high` arms run at `high`). |
-| prices in `models.json` | Catalog price at run time (`pearl-research/fp4` for 0.10.0; StreamLake for GLM) | Only for Pi's own cost computation (`piCostUsd`). `costUsd` is what OpenRouter billed. |
-| instruction role | `compat.supportsDeveloperRole: false` in every model file (from 0.9.0) | Pi to v1.5.1 sent the system prompt as `developer` to OpenRouter models it detected as reasoning models, while v1.6.0 sends `system`. Set false in every model file so every arm sends `system` identically (`test/instruction-role.test.ts`). |
+| model | **`v0.2.0` & `v0.1.0`:** `deepseek/deepseek-v4.1-flash-1017` via OpenRouter *(historical 0.5.0–0.6.0: `z-ai/glm-5.3-flash`)* | Low-cost, fast 1M-context model enabling multi-study 20-pair evaluations with full billing reconciliation. |
+| upstream | **`v0.2.0` & `v0.1.0`:** Pearl Research (`pearl-research/fp4`), `allow_fallbacks: false` *(historical GLM: StreamLake `fp8`)* | Single pinned provider and quantization across all arms. Verified at startup and on every returned OpenRouter generation record (`0` off-pin allowed; unreturned generations are explicitly counted and disclosed). |
+| declared window | `200,000` tokens (`ds-200k`: `stock` and `candidate`); `1,048,576` tokens (`ds-1m`: `stock-1m` in `stock1m`) | Imposes equal 200k context pressure on both arms in head-to-head studies, while `stock-1m` directly measures `Pi v1.10.0` at the model's native 1M window (0 compactions). |
+| `maxTokens` | `16,384` | Identical per-response output limit in all arms. |
+| thinking | `minimal` | Lowest reasoning level supported (`reasoning.effort: "low"` where OpenRouter requires it). |
+| prices in `models.json` | Catalog price at run time | Used only for Pi's computed estimate (`piCostUsd`); headline cost (`costUsd`) is OpenRouter billed cost reconciled against API-key usage delta. |
+| instruction role | `compat.supportsDeveloperRole: false` | Ensures every arm sends the system prompt with role `system` identically (`test/instruction-role.test.ts`). |
 
 ## What the harness never does
 
-- It never changes a request: the engine wrapper (prototype mode) and the engine's own telemetry only observe (it reports per-request telemetry through Pi's UI
-  status channel), and the billing proxy forwards bytes unchanged.
-- It never gives one arm a prompt the other does not get: both arms run the same task-set session, prompt for
-  prompt. Only the filler length differs, because each arm runs until its own three context events (see METHODS.md).
-- It never stores the API key: Pi reads `$OPENROUTER_API_KEY` at request time; the proxy forwards the header and
-  records only times, paths, status codes and generation ids.
+- **It never modifies model requests:** the billing proxy forwards request bytes unchanged and only records timings, status codes, body-marker flags, and generation IDs.
+- **It never gives one arm different prompts or filler lengths in matched-length studies:** in all four `v0.2.0` studies (and the `v0.1.0` held-out study), every arm executes the exact same session prompts and matched fixed filler counts (`34+42` on `v3-twostep-r3`, `34+40` on `v3-hard`, `35` on `stock1m` and `pin-pressure`). *(Historical event-gated runs prior to Dec 2, 2026 varied filler length until each arm reached 3 context events.)*
+- **It never exposes the API key to any agent or tool:** the host billing proxy holds the key in memory (read from a `0600` key file or stdin, never the harness environment), while each unit sees only a per-unit placeholder inside a `--unshare-net` bubblewrap sandbox.

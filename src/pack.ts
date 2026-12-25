@@ -51,9 +51,19 @@ const UNIT_DIRS: Record<string, RegExp> = { sessions: /\.jsonl$/, agent: /^(sett
 const RUN_FILES = [
 	/^run(\.part\d+)?\.json$/,
 	/^units\.jsonl$/,
+	/^probes\.jsonl$/,
+	/^attempt-ledger\.json$/,
 	// The record of each gate: the summaries the run wrote and the readings stored beside them, published unchanged
 	// (apart from the path map). Later re-readings (`--out` files of a fix branch) are derived and left out.
 	/^summary(-v1|-v2|-v2-sensitivity|-v4|-v4\.\d+|-restated|-restated-2)?\.(md|json)$/,
+	/^R5-note\.md$/,
+];
+const SUPPLEMENT_DOC_FILES = [
+	/^run(\.part\d+)?\.json$/,
+	/^units\.jsonl$/,
+	/^probes\.jsonl$/,
+	/^attempt-ledger\.json$/,
+	/^summary(?:-[A-Za-z0-9._-]+)?\.(?:md|json|probes\.jsonl)$/,
 	/^R5-note\.md$/,
 ];
 const GATE_FILES = [/^start\.json$/, /^end\.json$/, /^status$/, /^early-stop\.json$/, /^reading(-[A-Za-z0-9._-]+)?\.(md|json)$/];
@@ -109,8 +119,10 @@ export function defaultForbid(user: string = userInfo().username, host: string =
 }
 
 export interface RedactRule {
-	/** The packed file's path inside the tarball, e.g. "<run>/units/stock/s05/events.jsonl". */
+	/** The packed file's path inside the tarball, e.g. "<run>/units/stock/s05/events.jsonl", or "*" with `filePattern`. */
 	file: string;
+	/** Optional regex matching packed relative file paths when a redaction applies cleanly across multiple files. */
+	filePattern?: string;
 	find?: string;
 	pattern?: string;
 	flags?: string;
@@ -122,7 +134,8 @@ export function redactText(file: string, text: string, rules: RedactRule[]): { t
 	const counts = rules.map(() => 0);
 	let out = text;
 	rules.forEach((r, i) => {
-		if (r.file !== file) return;
+		const matchesFile = r.filePattern ? new RegExp(r.filePattern).test(file) : r.file === file;
+		if (!matchesFile) return;
 		const label = `[redacted: ${r.reason}]`;
 		if (r.find !== undefined) {
 			const parts = out.split(r.find);
@@ -213,6 +226,16 @@ function walk(dir: string): string[] {
 	});
 }
 
+function collectUnitDirFiles(u: string, out: string[]): void {
+	for (const n of readdirSync(u)) {
+		const p = join(u, n);
+		if (statSync(p).isDirectory()) {
+			const keep = UNIT_DIRS[n];
+			if (keep) for (const f of readdirSync(p)) if (keep.test(f)) out.push(join(p, f));
+		} else if (UNIT_FILES.some((r) => r.test(n))) out.push(p);
+	}
+}
+
 /** The raw files of one run that are published. */
 export function runFiles(runDir: string): string[] {
 	const out: string[] = [];
@@ -221,15 +244,37 @@ export function runFiles(runDir: string): string[] {
 	if (existsSync(units))
 		for (const arm of readdirSync(units))
 			for (const s of readdirSync(join(units, arm))) {
-				const u = join(units, arm, s);
-				for (const n of readdirSync(u)) {
-					const p = join(u, n);
-					if (statSync(p).isDirectory()) {
-						const keep = UNIT_DIRS[n];
-						if (keep) for (const f of readdirSync(p)) if (keep.test(f)) out.push(join(p, f));
-					} else if (UNIT_FILES.some((r) => r.test(n))) out.push(p);
-				}
+				collectUnitDirFiles(join(units, arm, s), out);
 			}
+	return out.sort();
+}
+
+/**
+ * The allowlisted files of a recovery supplement directory (such as a run's `history/` directory or a sibling
+ * invalid-attempt archive containing `<arm>/<session>/result.json` directories). Applies the exact same unit-file
+ * allowlist (`UNIT_FILES` + `UNIT_DIRS`) and history/summary allowlist (`SUPPLEMENT_DOC_FILES`), never packing
+ * host-generated helper scripts (`tool-shell.sh`, `tool-guard.generated.ts`) or `home/` scratch files.
+ */
+export function supplementFiles(dir: string): string[] {
+	const out: string[] = [];
+	const visit = (cur: string) => {
+		const names = readdirSync(cur).sort();
+		// Unit directory: contains result.json / events.jsonl / sessions / agent.
+		if (names.includes("result.json") || names.includes("events.jsonl")) {
+			collectUnitDirFiles(cur, out);
+			return;
+		}
+		for (const n of names) {
+			const p = join(cur, n);
+			const st = statSync(p);
+			if (st.isDirectory()) {
+				visit(p);
+			} else if (st.isFile() && SUPPLEMENT_DOC_FILES.some((r) => r.test(n))) {
+				out.push(p);
+			}
+		}
+	};
+	visit(dir);
 	return out.sort();
 }
 
@@ -345,7 +390,14 @@ export function keepSummaryCheck(unitDir: string, rel: string, text: string, pac
 	return { text: `${JSON.stringify(unit, null, 2)}\n`, changes, findings };
 }
 
-export function packRuns(a: { runs: string[]; out: string; name: string; map: Array<[string, string]>; forbid: string[]; redact?: RedactRule[]; user?: string; benchRoot?: string }) {
+export interface SupplementSpec {
+	/** Host path to the supplement directory (e.g. a run's `history/` dir or a sibling archive dir). */
+	path: string;
+	/** Optional relative destination prefix inside the tarball (default: `basename(path)`). */
+	dest?: string;
+}
+
+export function packRuns(a: { runs: string[]; supplements?: SupplementSpec[]; out: string; name: string; map: Array<[string, string]>; forbid: string[]; redact?: RedactRule[]; user?: string; benchRoot?: string }) {
 	const defaults = defaultForbid(a.user);
 	const stage = mkdtempSync(join(tmpdir(), "bench-pack-"));
 	const root = join(stage, a.name);
@@ -425,17 +477,26 @@ export function packRuns(a: { runs: string[]; out: string; name: string; map: Ar
 				packOneRun(run, basename(run));
 			}
 		}
+		const packedSupplements: Array<{ dest: string; files: number }> = [];
+		for (const sup of a.supplements ?? []) {
+			const destPrefix = (sup.dest ?? basename(sup.path)).replace(/^\/+|\/+$/g, "");
+			if (!destPrefix || destPrefix.split("/").includes("..")) throw new Error(`invalid supplement dest prefix: ${destPrefix}`);
+			const supList = supplementFiles(sup.path);
+			for (const f of supList) packSingleFile(f, join(destPrefix, relative(sup.path, f)));
+			packedSupplements.push({ dest: destPrefix, files: supList.length });
+		}
 		rules.forEach((r, i) => {
-			if (redactions[i] === 0) findings.push({ file: r.file, what: `redaction rule matched nothing (${r.reason})`, sample: "(stale rule)" });
+			if (redactions[i] === 0) findings.push({ file: r.filePattern ?? r.file, what: `redaction rule matched nothing (${r.reason})`, sample: "(stale rule)" });
 		});
 		if (findings.length) return { ok: false as const, findings, files };
 		const scrub = {
 			map: a.map.map(([from, to], i) => ({ from: "(not published)", to, replacements: counts[i] })),
 			forbidChecked: a.forbid.length + defaults.length,
 			forbidDefault: defaults.map(([what]) => what),
-			redactions: rules.map((r, i) => ({ file: r.file, reason: r.reason, replacements: redactions[i] })),
+			redactions: rules.map((r, i) => ({ file: r.filePattern ? `pattern:${r.filePattern}` : r.file, reason: r.reason, replacements: redactions[i] })),
 			recordedChanges: recorded,
 			...(skipped.length ? { recordedChangesSkipped: skipped } : {}),
+			...(packedSupplements.length ? { supplements: packedSupplements } : {}),
 			binaryFiles: binary,
 			files,
 		};

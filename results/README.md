@@ -1,8 +1,132 @@
 # Results
 
-## Status
+## `v0.2.0` Release Suite — PENpi v0.11.1 vs. Pi v1.10.0 (December 2026)
 
-- **The primary `0.10.0` head-to-head study is the held-out matched-length run (`penpi-0100-heldout-matched-20261202`, 2026-12-02), PENpi `0.10.0` (`d4668bf9343b`) vs. stock Pi `v1.6.0` (`faac585884ae`), under [decision-0100-heldout.json](../configs/decision-0100-heldout.json) (version 4).** All 60 units ran to completion in `4.1 h` (`$6.8817` exact OpenRouter API key usage delta across all 60 units; `$6.4043` summed over `7,408` of `7,490` returned OpenRouter generation records, `$6.4737` Pi-computed; `82` unreturned generations = `1.1%` across 9 units — `29` candidate across 5 units, `53` stock across 4 units — disclosed below).
+All four `v0.2.0` studies ran identical verified agent builds committed and frozen before execution on `deepseek/deepseek-v4.1-flash-1017` (`pearl-research/fp4`, thinking `minimal`, `cacheWarming: "off"`, shared retry policy `8 / 2,000 / 30,000`, full `bwrap --unshare-net` + mode `0600` UDS proxy isolation, host-backed phase-boundary temp wipes):
+- **Candidate:** **`PENpi v0.11.1`** (`bdc24d3b2be5b9ce5848386b0cca1bdaa9a2b7cb`, full build tree `3fcd7f7aacc1d7f0b45071a63ee6b4d8e2981a97f64bc144c5f006e936b54caf` verified unchanged start-to-end across all four studies; built-in `.pi/extensions/penpi/engine-only.ts`, Penfield persistent memory disabled, declared 200k window).
+- **Baseline:** **`Pi v1.10.0`** (`23b38e60d3506a7fefc2b31db65e680f4d7a8350`, full build tree `c57f63aba1a9a670c1a404ecfcf73efbe6549f80403c68ed4975977f2b0367e7` verified unchanged start-to-end across all four studies; arm `stock` at imposed 200k window, plus arm `stock-1m` at native 1M window in `stock1m`).
+- **Harness commits:** `125c6125c6d095cb81125746fc96b6e72001042c` (`v3-hard`, `stock1m`, `pin-pressure`) and `ac6ff19943ae427e1e759b6f0cd68f26e77cf549` (`v3-twostep-r3` execution and `v3-hard` canonicalization/finalization).
+- **Provenance & spend-cap notes:** All four profiles, decisions, and tasksets were **committed and frozen before execution** in local git (not timestamped in a public third-party registry before running). Clean `v3-twostep-r3`, `stock1m`, and `pin-pressure` record `maxSpendUsd: null` (no harness-enforced spending cap recorded). Because the four studies have different fact distributions and roles, their denominators are never pooled into a single combined score.
+
+### 1. Primary Study — `v3-twostep-r3` (`v020-v3-twostep-r3-clean-20261224`, `n=20`, clean full run, no replacements)
+
+- **Design & execution:** 20 paired synthetic sessions (`taskset/taskset-v3-twostep-r3-0200-heldout.json`, seed `v3-twostep-r3-0200-h1`, `sha256: 44c072df70c2…`; [decision-0200-v3-twostep-r3.json](../configs/decision-0200-v3-twostep-r3.json), `sha256: 619a3043b706…`, `maxVoidFacts: 0`; [penpi-0200-v3-twostep-r3.json](../configs/profiles/penpi-0200-v3-twostep-r3.json), matched `34` pre-replant + `42` post-replant = `76` filler steps, `enforcePlantExposure: true`, run at `--concurrency 1` overriding profile default `2` identically for both arms, balanced `10/10` arm-first order, `11 h 02 m 26 s` continuous elapsed). Note that this seed had 3 earlier aborted/incomplete operational attempts (documented in section 6 below, including an aborted 12-pair run at `95/96` vs. `22/96`) under identical agent and taskset pins.
+- **Ship Gate Verdict:** **`PASS: no sign of harm`** on **20 of 20 kept pairs** (**20–0–0** session wins/ties/losses; smallest session margin `+3/8` facts). *(Formal-gate note: [decision-0200-v3-twostep-r3.json](../configs/decision-0200-v3-twostep-r3.json) sets no fixed floor and marks both noisy-baseline checks N/A, so on recall the formal gate only required PENpi ≥ Pi (`28.1%`); the substantive evidence is the `+71.3 pt` paired delta and `+61.5 pts` within 2,000 chars.)*
+- **Execution integrity:** **40/40** decision-valid units (`39/40` raw-valid + `stock/s09` kept under decision v2/v4 timeout-by-cause rule), **`0/320` void facts**, **`0` exposure retry prompts**, **`0` unit replacements**, **`16` upstream HTTP 429 retries** (`8` per arm) recovered via the shared retry policy, **`0` isolation leaks** (`1` failed hidden-path attempt: `Pi v1.10.0` `s06/q02`).
+
+| Metric (`v3-twostep-r3`, PENpi − Pi in percentage points) | PENpi v0.11.1 (`candidate`) | Pi v1.10.0 (`stock`) | Δ | Paired-t 95% CI | Bootstrap 95% CI |
+|---|---:|---:|---:|---:|---:|
+| **Overall exact (20 pairs, primary)** | **159/160 (99.4%)** | **45/160 (28.1%)** | **+71.3** | **[+63.2, +79.3]** | **[+63.8, +78.8]** |
+| **Strict sensitivity (19 pairs, excl. `s09`)** | **151/152 (99.3%)** | **44/152 (28.9%)** | **+70.4** | **[+62.1, +78.7]** | **[+63.2, +78.3]** |
+| Overall normalized (20 pairs) | 159/160 (99.4%) | 49/160 (30.6%) | +68.8 | [+61.0, +76.5] | [+61.9, +75.6] |
+| **Within 2,000 chars (`within_2k`, `117` facts, exact)** | **116/117 (99.1%)** | **44/117 (37.6%)** | **+61.5** | — | — |
+| Within 2,000 chars (`within_2k`, `117` facts, normalized) | 116/117 (99.1%) | 48/117 (41.0%) | +58.1 | — | — |
+| **Past 2,000 chars (`past_2k`, `43` facts, exact)** | **43/43 (100.0%)** | **1/43 (2.3%)** | **+97.7** | — | — |
+| Two-step pointers (`c1`–`c4`, all `80` facts, exact) | **80/80 (100.0%)** | 2/80 (2.5%) | +97.5 | [+93.9, +101.1] | [+93.8, +100.0] |
+| Reachable `within_2k` two-step pointers (`37` facts, exact) | **37/37 (100.0%)** | 1/37 (2.7%) | +97.3 | — | — |
+| Nth-of-six staged (`n1`–`n2`, exact) | **39/40 (97.5%)** | 27/40 (67.5%) | +30.0 | [+6.7, +53.3] | [+10.0, +50.0] |
+| Nth-of-six staged (`n1`–`n2`, normalized) | 39/40 (97.5%) | 29/40 (72.5%) | +25.0 | [+2.9, +47.1] | [+5.0, +45.0] |
+| Controls (`k1`–`k2`, exact) | **40/40 (100.0%)** | 16/40 (40.0%) | +60.0 | [+43.7, +76.3] | [+45.0, +75.0] |
+| Task success & module compliance (20 pairs) | **40/40 (100.0%)** | 39/40 (97.5%) | +2.5 | [−2.7, +7.7] | — |
+| Checker compliance (20 pairs, reported) | **40/40 (100.0%)** | 35/40 (87.5%) | +12.5 | [−2.5, +27.5] | — |
+
+- **Retrieval provenance, context events, cost & latency:**
+  - All 159 PENpi exact successes were supported by probe-phase retrieval (`133` search+recall, `26` search-only, `0` without context tools; expected value present in recall-only `78`, both `54`, search-only `27`, absent from both `0`). Mean retrieval thrash: `1,662` tokens/fact probe (`265,877` total vs. `20,000` bound) and `0.015` retrieval-caused cuts/probe (`3/200` vs. `0.25` bound).
+  - Context events: `PENpi v0.11.1` performed `300` cuts (`293` by filler end), `0` compactions, `0` summarization requests, `0` silent-truncation warnings. `Pi v1.10.0` performed `126` successful compactions (`122` by filler end) plus **`14` failed compaction attempts** across `s04`, `s15`, and `s19` (`258` extra summary generations).
+  - Billing & tokens: `$4.542318` (`$0.2271`/session) vs. `$4.183380` (`$0.2092`/session) → **+8.6% cost** (`1.086×`; 19-pair: `$4.3349` vs. `$3.9656` = `+9.3%`), `$8.725698` summed over `10,952/10,952` returned generations (`0` missing, `$0.0000` gap to API-key usage delta). Billed prompt tokens `487.82M` vs. `468.90M` (`+4.0%`), uncached input `45.98M` vs. `32.08M` (**+43.3%**), cache-read `441.84M` vs. `436.83M`, visible output `0.80M` vs. `1.72M`, reasoning `2.26M` vs. `2.51M`.
+  - Wall time & fact latency: `PENpi v0.11.1` was **17.9% faster in total unit wall time** (`895.0 s` vs. `1,090.6 s`; 19-pair `899.0 s` vs. `1,044.7 s` = `−14.0%`) and **19.5% faster in interactive wall time** (`822.1 s` vs. `1,020.9 s`; 19-pair `826.0 s` vs. `975.3 s` = `−15.3%`). Per-probe fact latency: **median `4.68 s` vs. `2.91 s`** (`p90` `7.91 s` vs. `6.38 s`), **mean `5.23 s` vs. `9.35 s`** (**19-pair mean `5.23 s` vs. `3.62 s`** — `Pi v1.10.0` was faster on typical individual fact probes, and the single `s09/q02` timeout reverses the 20-pair arithmetic mean).
+- **Mandatory disclosures on `v3-twostep-r3`:**
+  - **Single PENpi miss (`candidate/s02/q03`, `n2`):** `context_search` matched 11 entries and displayed the 10 newest on page 1; execution 1 (`32333083`) fell on page 2, and the model answered execution 2 (`44791307`). Genuine search-pagination and occurrence-selection miss (`Pi v1.10.0` answered correctly).
+  - **`stock/s09/q02` bash timeout:** `Pi v1.10.0` launched a recursive `find`/`grep` bash command that ran for `898.5 s` until the `900 s` probe abort. Under the frozen v2/v4 timeout-by-cause rule, this keeps the pair and scores the probe as a miss (`timed out`). A classifier defect in `src/timeouts.ts:96` (fixed in `v0.2.0` without modifying the frozen summary) previously labeled this in prose as *"still generating"* due to a stale `clientAborted` flag on an HTTP 200 generation that ended `898.6 s` earlier (`finishReason: "tool_calls"`). The expected answer was present in Pi's final compaction summary, so this miss reflects timeout failure to deliver an answer rather than summary loss alone.
+
+### 2. Secondary Study — `v3-hard` (`v020-v3-hard-pilot2-20261222`, `n=20`, recovered supplementary evidence)
+
+> **Recovery & procedural disclosure:** The `v3-hard` study experienced an API credit-limit interruption. Its original 12-complete-pair reading returned **`REPEAT RUN`** (`95/96` vs. `45/96`, `+52.1 pts`) under the registered 10%-dropped exclusion policy. We subsequently recovered 15 failed units (`8` candidate, `7` Pi; `3` HTTP 402 + `42` HTTP 403 responses; `$0.190166` billed) under unchanged agent, taskset, and configuration pins (`s12` had ~5.9 h between arm starts). None of those 15 failed attempts reached the probes, and **0 valid units were replaced**. Because unit-level recovery deviates from the repeat-not-patch rule in [METHODS.md](../METHODS.md), we report the recovered 20-pair comparison as **supplementary evidence** alongside the original `REPEAT RUN` reading, `attempt-ledger.json`, scrubbed recovery supplement (`history/` + `keylimit-archive`), and common-exposure sensitivity.
+
+- **Execution & finalization:** Ran on harness commit `125c612` (matched `34` pre-replant + `40` post-replant = `74` filler steps, [penpi-0200-v3-hard.json](../configs/profiles/penpi-0200-v3-hard.json), [decision-0200-v3-scaled.json](../configs/decision-0200-v3-scaled.json); seeded arm-order shuffle scheduled `Pi v1.10.0` first in `12/20` pairs), canonicalized via `cli.ts finalize-run` on `ac6ff19` (`40/40` final valid units, `55` total attempts, `$8.098733` final + `$0.190166` archived = `$8.288899` reconciled exactly to API-key delta, `11,176/11,176` generations returned).
+
+| `v3-hard` basis | PENpi v0.11.1 (`candidate`) | Pi v1.10.0 (`stock`) | Δ | Paired-t 95% CI | Bootstrap 95% CI |
+|---|---:|---:|---:|---:|---:|
+| **All scheduled facts (20 pairs)** | **157/160 (98.1%)** | **68/160 (42.5%)** | **+55.6 pts** | **[+41.9, +69.4]** | **[+43.1, +68.1]** |
+| **Common non-void facts** *(11 void arm-facts: 7 PENpi, 4 Pi)* | **152/153 (99.3%)** | **66/153 (43.1%)** | **+56.2 pts** | — | — |
+| Original uninterrupted 12 complete pairs (`REPEAT RUN`) | 95/96 (99.0%) | 45/96 (46.9%) | +52.1 pts | — | — |
+| Normalized recall (20 pairs) | 157/160 (98.1%) | 73/160 (45.6%) | +52.5 pts | — | — |
+| Task success / Module / Checker (20 pairs) | 40/40 · 40/40 · 40/40 | 40/40 · 36/40 · 36/40 | — | — | — |
+| Final billed cost (20 pairs) | `$4.1367` | `$3.9620` | +4.4% | — | — |
+
+### 3. Secondary Study — Native-Window Comparison `stock1m` (`v020-stock1m-clean-20261223`, `n=15`, 3 arms, clean full run)
+
+- **Design:** 15 sessions (`taskset/taskset-v2-0200-stock1m.json`, `sha256: fa0626c7ce43…`, taskset version 2 — no `f05` tip leak, matched `35` filler steps, harness commit `125c612`, [penpi-0200-stock1m.json](../configs/profiles/penpi-0200-stock1m.json), [decision-0200-stock1m.json](../configs/decision-0200-stock1m.json), `sha256: 07d2f4764912…`) comparing **`Pi v1.10.0 (native 1M)`** (`stock-1m`, `allowNoEviction: true`, `0` compactions) against **`PENpi v0.11.1` (`200k`)** and **`Pi v1.10.0` (`200k`)**.
+
+| Arm (`stock1m`, `n=15` sessions, `105` facts, `30` tasks) | Exact recall | Normalized | Task / Module / Checker | Billed USD | Notes |
+|---|---:|---:|---:|---:|---|
+| **`Pi v1.10.0 (native 1M)`** (`stock-1m`) | **105/105 (100.0%)** | **105/105 (100.0%)** | 30/30 · 30/30 · 30/30 | `$2.3945` | 0 compactions; `0` missing generations; beats PENpi on exact recall. |
+| **`PENpi v0.11.1` (`200k`)** (`candidate`) | 102/105 (97.1%) | **105/105 (100.0%)** | 30/30 · 30/30 · 30/30 | **`$1.5253`** | **~36.3% lower billed cost** & **64.7% fewer prompt tokens** vs. Pi native 1M (91.3–97.5% cache-read reuse); 3 exact misses were formatting-only (`833,183`, `91.49 MiB`, `94.30 MiB`). |
+| **`Pi v1.10.0` (`200k`)** (`stock`) | 71/105 (67.6%) | 75/105 (71.4%) | 30/30 · 30/30 · 30/30 | `$1.3539` | Same-window 200k delta: PENpi `+29.5 pts` exact (paired-t `[+18.6, +40.5]`, bootstrap `[+20.0, +39.1]`). |
+
+- **Billing completeness disclosure (`s14`):** `5,649` of `5,678` generations returned; **29 missing lookups**, all in `s14` (`13/133` PENpi, `16/111` Pi 200k crossing the 10% warning threshold, `0` Pi native 1M). Aggregate gap vs. API-key usage delta is `$0.017664` (`0.334%`: `$5.273664` summed vs. `$5.291328` key delta). Conservatively attributing the entire `$0.0177` gap to PENpi still yields **~35.6% lower cost** than `Pi v1.10.0 (native 1M)`.
+
+### 4. Diagnostic Study — Pin-Pressure (`v020-pin-pressure-clean-20261223`, `n=10`, clean full run)
+
+- **Design:** 10 sessions (`taskset/taskset-pin-pressure-0200.json`, matched `35` filler steps, harness commit `125c612`, [penpi-0200-pin-pressure.json](../configs/profiles/penpi-0200-pin-pressure.json); seeded arm-order shuffle scheduled `Pi v1.10.0` first in `7/10` pairs), `$2.044386` total (`$1.1228` PENpi vs. `$0.9215` Pi; `2,908/2,908` generations reconciled, `$0.0000` gap).
+- **Results & mandatory source split:** Overall exact recall **`100/100` (100.0%) vs. `81/100` (81.0%)** (`+19.0 pts`, paired-t `[+12.7, +25.3]`, bootstrap `[+14.0, +24.0]`; normalized `100/100` vs. `84/100`). Tasks & module compliance **`20/20` vs. `20/20`** (checker `20/20` vs. `16/20`).
+  - **Long user-stated facts (`u01`–`u06`):** **`60/60` vs. `60/60` (`+0.0 pts` tie)** — PENpi handled long user messages without loss, but showed no observed advantage over `Pi v1.10.0` on user-stated facts. Note also that the 4 designated mid-session user messages occurred during the planting sequence before the 35 filler steps.
+  - **File & tool-output facts (`f07`–`f10`):** **`40/40` vs. `21/40` (`+47.5 pts`)** (`20/20` vs. `12/20` file facts, `20/20` vs. `9/20` tool-output facts) — 100% of the `+19.0`-point overall difference came from file/tool facts.
+
+### 5. Suite Billing Reconciliation (`v0.2.0`)
+
+| Study | Generations | Missing | Final-unit billed USD | API-key delta USD | Reconciliation |
+|---|---:|---:|---:|---:|---|
+| `v3-twostep-r3` (`n=20`) | 10,952 | 0 | `$8.725698` | `$8.725698` | Exact (`$0.000000` gap) |
+| `v3-hard` (`n=20`, recovered) | 11,176 | 0 | `$8.098733` | `$8.288899` | Exact (`+$0.190166` = 15 archived invalid attempts) |
+| `stock1m` (`n=15`, 3 arms) | 5,678 | 29 (`s14`) | `$5.273664` | `$5.291328` | `$0.017664` (`0.334%` gap; disclosed) |
+| `pin-pressure` (`n=10`) | 2,908 | 0 | `$2.044386` | `$2.044386` | Exact (`$0.000000` gap) |
+| **Total (4 studies)** | **30,714** | **29** | **`$24.142482`** | **`$24.350311`** | Full suite reconciled |
+
+### 6. Complete 18-Directory `v020-*` Attempt-Disposition Ledger
+
+Every `v020-*` run directory executed during the December 2026 development and evaluation cycle is accounted for below (zero outcome-based cherry-picking; several discarded operational attempts already favored `PENpi v0.11.1`):
+
+| Directory (`v020-*`) | Outcome / Units | Disposition & Reason |
+|---|---|---|
+| `v020-v3-twostep-r3-clean-20261224` | 40 decision-valid units (`159/160` vs. `45/160`) | **Primary published study** (clean full run, no replacements, `0/320` void). |
+| `v020-v3-hard-pilot2-20261222` | 40 final valid units, 55 attempts (`157/160` vs. `68/160`) | **Published recovered secondary study** (original 12-pair `REPEAT RUN` `95/96` vs. `45/96`; 15 pre-probe failed units recovered). |
+| `v020-v3-hard-pilot2-20261222-keylimit-archive` | 15 invalid attempts (`$0.190166`, 0 reached probes) | **Published recovery supplement** supporting `v3-hard` `attempt-ledger.json`. |
+| `v020-stock1m-clean-20261223` | 45/45 valid units (`105/105` vs. `102/105` vs. `71/105`) | **Published secondary native-window study** (`s14` 29 missing lookups disclosed). |
+| `v020-pin-pressure-clean-20261223` | 20/20 valid units (`100/100` vs. `81/100`) | **Published diagnostic study** (`60/60` user-fact tie + `40/40` vs. `21/40` file/tool). |
+| `v020-v3-twostep-r2-full-20261223` | 40/40 units (`143/160` vs. `36/160`; common non-void `81/82` vs. `29/82`) | **Superseded predecessor:** `112/320` void arm-facts (`57` PENpi, `55` Pi) due to non-verbatim `r2` prompts & `../state/*.next` snooping; motivated `v3-twostep-r3`. |
+| `v020-v3-twostep-r3-20261224-badpath-abort` | 21 invalid units | **Aborted operational attempt:** incorrect runtime `PATH`, failed exposure, billing stop. |
+| `v020-v3-twostep-r3-pilot-20261224` | 4 units (2 valid) | **Pre-run pilot:** rate limiting, model errors, spend-reservation stop. |
+| `v020-v3-twostep-r3-full-20261224` | 25/40 valid units (`95/96` vs. `22/96` on 12 complete pairs) | **Mandatory `REPEAT RUN`:** 8 dropped pairs (14 credit-related invalid units + 1 exposure failure); note clean `r3` has a smaller advantage than this aborted attempt. |
+| `v020-v3-hard-pilot-20261222` | 1 completed invalid unit, 1 partial | **Discarded pilot:** genuine `/tmp` isolation failure (fixed in `125c612` before all clean runs). |
+| `v020-stock1m-pilot-20261222` | 4/45 units | **Aborted pilot:** spend-reservation stop. |
+| `v020-stock1m-full-20261223` | 23/45 units | **Aborted partial run:** incomplete-billing fail-closed stop. |
+| `v020-pin-pressure-full-20261223` | 15/20 units | **Aborted partial run:** incomplete-billing fail-closed stop. |
+| `v020-tier2-pilot` | 32 exploratory units | **Separate exploratory memory experiment** (Tier 2 Penfield harness, outside FIFO release suite). |
+| `v020-tier2-v2-pilot` | 32 exploratory units | **Separate exploratory memory experiment** (Tier 2). |
+| `v020-tier2-v2-heldout` | 120 exploratory units | **Separate exploratory memory experiment** (Tier 2). |
+| `v020-tier2-v3-pilot` | 32 exploratory units | **Separate exploratory memory experiment** (Tier 2). |
+| `v020-tier2-v3-heldout` | 120 exploratory units | **Separate exploratory memory experiment** (Tier 2; isolation failures flagged, formal verdicts withheld). |
+
+### 7. Published Release Archives & Provenance (`v0.2.0`)
+
+Scrubbed raw archives and `SHA256SUMS` are published on the [`v0.2.0` GitHub Release](https://github.com/penfieldlabs/PENpi-bench/releases/tag/v0.2.0) (see `## Raw data` and `## Rebuild` below for full verification commands):
+
+| Archive | Size | SHA-256 |
+|---|---|---|
+| [`penpi-0200-v3-twostep-r3-clean-20261224.tar.gz`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/penpi-0200-v3-twostep-r3-clean-20261224.tar.gz) | 59,278,873 B (385 files) | `446f4621479e2b3b54b75153706eb24f9383008d22799668046a57b7366a9a51` |
+| [`penpi-0200-v3-hard-pilot2-20261222.tar.gz`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/penpi-0200-v3-hard-pilot2-20261222.tar.gz) | 55,919,578 B (386 files) | `65a96228d77fbba77f9881c1666b11734217d5fe83d767d8fcf0d1cc47f1ed38` |
+| [`penpi-0200-v3-hard-pilot2-20261222-recovery-supplement.tar.gz`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/penpi-0200-v3-hard-pilot2-20261222-recovery-supplement.tar.gz) | 1,762,823 B (150 files) | `a03067fffb1d6a62579f8a1b024d0bf8e8e44eb8473175f885222f0c7750659d` |
+| [`penpi-0200-stock1m-clean-20261223.tar.gz`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/penpi-0200-stock1m-clean-20261223.tar.gz) | 29,918,756 B (425 files) | `a6e128c37154457f11d99fcfea9c3dd05c909cd6687c23a660f5eb1ac254eac1` |
+| [`penpi-0200-pin-pressure-clean-20261223.tar.gz`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/penpi-0200-pin-pressure-clean-20261223.tar.gz) | 15,215,809 B (195 files) | `b60858ef36341420b3e062806344e589071adddd0dc96ba33faabb458151e54c` |
+
+- **Provenance note (`benchCommit` SHAs):** The `benchCommit` SHAs recorded inside the `v0.2.0` tarballs (`125c6125c6d0` for `v3-hard`, `stock1m`, and `pin-pressure`; `ac6ff19943ae` for `v3-twostep-r3` and `v3-hard` finalization) are the exact pre-squash development commits on `feat/fifo-v020` prior to the clean single-commit `v0.2.0` release squash. Every pinned profile, decision, and taskset SHA-256 (`619a3043b706…`, `166986e8ee42…`, `07d2f4764912…`, `44c072df70c2…`, `a196729347b7…`, `fa0626c7ce43…`, `4b4d3eae6a61…`) matches `v0.2.0` verbatim and rebuilds identical per-arm scores offline.
+
+---
+
+## Historical `v0.1.0` Status (PENpi 0.10.0 vs. Pi v1.6.0, December 2026)
+
+- **The primary `0.10.0` head-to-head study is the held-out matched-length run (`penpi-0100-heldout-matched-20261202`, 2026-12-02), PENpi `0.10.0` (`d4668bf9343b`) vs. Pi `v1.6.0` (`faac585884ae`), under [decision-0100-heldout.json](../configs/decision-0100-heldout.json) (version 4).** All 60 units ran to completion in `4.1 h` (`$6.8817` exact OpenRouter API key usage delta across all 60 units; `$6.4043` summed over `7,408` of `7,490` returned OpenRouter generation records, `$6.4737` Pi-computed; `82` unreturned generations = `1.1%` across 9 units — `29` candidate across 5 units, `53` stock across 4 units — disclosed below).
   - **Scope & disclosures:** tests PENpi's Tier-1/Tier-3 context engine alone (`engine-only.ts`, `--no-extensions`, Penfield persistent memory disabled) under a declared `200,000`-token window on a `1,048,576`-native model (`deepseek/deepseek-v4.1-flash-1017`, Pearl Research `fp4`), using a **fresh pre-registered 30-session held-out seed** (`penpi-0100-public-heldout`, [taskset-0100-heldout.json](../taskset/taskset-0100-heldout.json), sha256 `3fd17978…`) and **matched fixed filler length (`35.0` vs. `35.0` steps in both arms**, `minFillerEvents: 2`). This directly addresses both `e4-v1` test-set reuse and the `18.8` vs. `34.3` filler-step asymmetry of earlier event-gated runs. **Taskset `f05` disclosure:** `taskset-0100-heldout.json` was generated before `v0.1.1` flipped `TASKSET_VERSION` to `2` and therefore carries `"version": 1`, which embeds the banned library name (`f05`) verbatim in `t2`'s tip right before `q01`–`q10` in all 30 sessions (both arms received the same `t2` prompt; removing `f05` widens the exact gap from `+24.3` to `+26.6 pts` and normalized gap from `+19.6` to `+21.8 pts`, shown in the table below). Synthetic single-occurrence task structure, `200k`/`fp4` scope, `0%` Penfield memory coverage, and repeated-key real-world workloads (`v3-hard` / `v3-twostep-r2`) remain caveats ([LIMITATIONS.md](../LIMITATIONS.md)).
   - **Ship Gate Verdict: `PASS: no sign of harm`**, on **28 of 30 kept pairs** (`NOISY BASELINE` clean: `0 of 28` stock units held `< 5/10` planted values).
   - **Fact recall, exact (gated):** `candidate` **100.0% (280/280)** vs. `stock` **75.7% (212/280)** — **`+24.3 pts`** (**session-level paired t `[+20.4, +28.2]`**, **bootstrap `[+20.7, +27.9]`**; gated Newcombe `[+19.4, +29.6]`). *(Across all 30 pairs including the 2 dropped stock-isolation pairs: `candidate` `300/300` (`100.0%`) vs. `stock` `220/300` (`73.3%`).)*
@@ -718,6 +842,10 @@ example, now pins RC5, so it does not reproduce the Oct 19 high run.
 | `release-gate-0.6.0` (2026-11-05, the 0.6.0 gate) | `6bf36ac` | `release-gate-060` | `configs/arms-release-gate-r2.json` | `decision-v4.json` (v4, `d719540b…`), task set v2 | `4a080252f` (Pi v1.4.0) | `d4a644b96` |
 | `penpi-0100-vs-stock-20261201` (2026-12-01, `0.10.0` `taskset-v2` study) | `8e3ae2c` | `penpi-0100-vs-stock` | `configs/arms-release-gate-r2.json` | `decision-0100.json` (v4, `cfd387f3…`), task set v2 (`248c8f09…`) | `faac58588` (Pi v1.6.0) | `2bf8c1561` |
 | `penpi-0100-heldout-matched-20261202` (2026-12-02, `0.10.0` held-out matched-length study) | `2d26af0` | `penpi-0100-heldout-matched` | `configs/arms-release-gate-r2.json` | `decision-0100-heldout.json` (v4, `bf1ad971…`), `taskset-0100-heldout.json` (`3fd17978…`), `fixedFillerSteps: 35` | `faac58588` (Pi v1.6.0) | `d4668bf93` |
+| `v020-v3-hard-pilot2-20261222` (2026-12-22/23, `v0.2.0` `v3-hard` recovered) | `125c612` (finalized `ac6ff19`) | `penpi-0200-v3-hard` | `configs/arms-0200.json` | `decision-0200-v3-scaled.json` (v4, `166986e8…`), `taskset-v3-hard-0200-heldout.json` (`a1967293…`), `34+40` steps | `23b38e60d` (Pi v1.10.0) | `bdc24d3b2` (PENpi v0.11.1) |
+| `v020-stock1m-clean-20261223` (2026-12-23, `v0.2.0` 3-arm native-1M study) | `125c612` | `penpi-0200-stock1m` | `configs/arms-0200.json` | `decision-0200-stock1m.json` (v4, `07d2f476…`), `taskset-v2-0200-stock1m.json` (`fa0626c7…`), `35` steps | `23b38e60d` (Pi v1.10.0) | `bdc24d3b2` (PENpi v0.11.1) |
+| `v020-pin-pressure-clean-20261223` (2026-12-23, `v0.2.0` pin-pressure diagnostic) | `125c612` | `penpi-0200-pin-pressure` | `configs/arms-0200.json` | `decision-0200-v3-scaled.json` (v4, `166986e8…`), `taskset-pin-pressure-0200.json` (`4b4d3eae…`), `35` steps | `23b38e60d` (Pi v1.10.0) | `bdc24d3b2` (PENpi v0.11.1) |
+| `v020-v3-twostep-r3-clean-20261224` (2026-12-24, `v0.2.0` primary `v3-twostep-r3` study) | `ac6ff19` | `penpi-0200-v3-twostep-r3` | `configs/arms-0200.json` | `decision-0200-v3-twostep-r3.json` (v4, `619a3043…`, `maxVoidFacts: 0`), `taskset-v3-twostep-r3-0200-heldout.json` (`44c072df…`), `34+42` steps | `23b38e60d` (Pi v1.10.0) | `bdc24d3b2` (PENpi v0.11.1) |
 
 **The 0.6.0 run from its tarball:** run at `6bf36ac`; rebuild from the tarball with `76b71a7` or later, which records
 the packed summary lengths (see "Raw data") and reads the scan and lib rule as quoted above. The fixed floor needs
@@ -837,9 +965,22 @@ from files and tool output. On user-stated facts stock and engine are level (92%
 
 ## Raw data
 
-Raw data is packed outside git, as scrubbed tarballs with `SHA256SUMS` and `SCRUB.json`. **The two `0.10.0` study tarballs and `SHA256SUMS` are published as assets on the [`v0.1.0` GitHub Release](https://github.com/penfieldlabs/PENpi-bench/releases/tag/v0.1.0); earlier October / `0.6.0` tarballs remain historical/archival.**
+Raw data is packed outside git as scrubbed tarballs with inner and outer `SHA256SUMS` and `SCRUB.json`. Each `v0.2.0` tarball includes canonical `probes.jsonl` (and `attempt-ledger.json` for `v3-hard`), with a dedicated scrubbed recovery supplement for `v3-hard`'s `history/` and sibling `keylimit-archive` so every ledger reference resolves to verified evidence.
 
-### Published-release tarballs ([`v0.1.0` release assets](https://github.com/penfieldlabs/PENpi-bench/releases/tag/v0.1.0))
+### `v0.2.0` release tarballs ([`v0.2.0` release assets](https://github.com/penfieldlabs/PENpi-bench/releases/tag/v0.2.0))
+
+| file | contents | size | sha256 |
+|---|---|---|---|
+| [`penpi-0200-v3-twostep-r3-clean-20261224.tar.gz`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/penpi-0200-v3-twostep-r3-clean-20261224.tar.gz) | `v020-v3-twostep-r3-clean-20261224` (40 units, 400 canonical probe rows; primary clean `v3-twostep-r3` study) | 59,278,873 bytes (385 files) | `446f4621479e2b3b54b75153706eb24f9383008d22799668046a57b7366a9a51` |
+| [`penpi-0200-v3-hard-pilot2-20261222.tar.gz`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/penpi-0200-v3-hard-pilot2-20261222.tar.gz) | `v020-v3-hard-pilot2-20261222` (40 final units, 400 canonical probe rows, `attempt-ledger.json`; recovered `v3-hard` study) | 55,919,578 bytes (386 files) | `65a96228d77fbba77f9881c1666b11734217d5fe83d767d8fcf0d1cc47f1ed38` |
+| [`penpi-0200-v3-hard-pilot2-20261222-recovery-supplement.tar.gz`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/penpi-0200-v3-hard-pilot2-20261222-recovery-supplement.tar.gz) | `v3-hard` pre-resume `history/` snapshots + `v020-v3-hard-pilot2-20261222-keylimit-archive` (15 invalid attempts) | 1,762,823 bytes (150 files) | `a03067fffb1d6a62579f8a1b024d0bf8e8e44eb8473175f885222f0c7750659d` |
+| [`penpi-0200-stock1m-clean-20261223.tar.gz`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/penpi-0200-stock1m-clean-20261223.tar.gz) | `v020-stock1m-clean-20261223` (45 units across 3 arms, 405 canonical probe rows; native-1M comparison) | 29,918,756 bytes (425 files) | `a6e128c37154457f11d99fcfea9c3dd05c909cd6687c23a660f5eb1ac254eac1` |
+| [`penpi-0200-pin-pressure-clean-20261223.tar.gz`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/penpi-0200-pin-pressure-clean-20261223.tar.gz) | `v020-pin-pressure-clean-20261223` (20 units, 240 canonical probe rows; pin-pressure diagnostic) | 15,215,809 bytes (195 files) | `b60858ef36341420b3e062806344e589071adddd0dc96ba33faabb458151e54c` |
+| [`SHA256SUMS`](https://github.com/penfieldlabs/PENpi-bench/releases/download/v0.2.0/SHA256SUMS) | Checksums for all five `v0.2.0` tarballs | 568 bytes | verify via `sha256sum -c SHA256SUMS` |
+
+- All five `v0.2.0` tarballs were packed with `node src/cli.ts pack` with all 5 `forbidDefault` guards active (`0` scan findings across `1,541` files; `gitleaks` clean across `1.09 GB` unpacked; `0` host-path, inherited-tool-PATH, or owner/group leaks). Offline verification confirmed outer and inner `SHA256SUMS`, clean parsing of all `977` `.json` and `329` `.jsonl` files, exact `attempt-ledger.json` resolution of all `15/15` archived `v3-hard` attempts inside the recovery supplement, and exact `cli.ts summarize --out rebuilt` reproduction across all four studies (with the `v0.2.0` `src/timeouts.ts` fix additionally reporting `stock/s09/q02` accurately as an agent-started `bash` timeout).
+
+### Prior `v0.1.0` release tarballs ([`v0.1.0` release assets](https://github.com/penfieldlabs/PENpi-bench/releases/tag/v0.1.0))
 
 | file | runs | size | sha256 |
 |---|---|---|---|
@@ -936,7 +1077,35 @@ files; `summary.json` differs from the stored one only in its 2 mapped paths.
 
 ## Rebuild
 
-### `0.10.0` head-to-head studies (published tarballs)
+### `v0.2.0` studies (`PENpi v0.11.1` vs. `Pi v1.10.0`)
+
+```sh
+sha256sum -c SHA256SUMS
+
+# 1. Primary study: v3-twostep-r3 (n=20, 34+42 steps)
+tar -xzf penpi-0200-v3-twostep-r3-clean-20261224.tar.gz
+(cd penpi-0200-v3-twostep-r3-clean-20261224 && sha256sum -c SHA256SUMS)
+node src/cli.ts summarize penpi-0200-v3-twostep-r3-clean-20261224/v020-v3-twostep-r3-clean-20261224 --decision configs/decision-0200-v3-twostep-r3.json --out rebuilt
+
+# 2. Secondary recovered study: v3-hard (n=20, 34+40 steps) + recovery supplement
+tar -xzf penpi-0200-v3-hard-pilot2-20261222.tar.gz
+tar -xzf penpi-0200-v3-hard-pilot2-20261222-recovery-supplement.tar.gz
+(cd penpi-0200-v3-hard-pilot2-20261222 && sha256sum -c SHA256SUMS)
+(cd penpi-0200-v3-hard-pilot2-20261222-recovery-supplement && sha256sum -c SHA256SUMS)
+node src/cli.ts summarize penpi-0200-v3-hard-pilot2-20261222/v020-v3-hard-pilot2-20261222 --decision configs/decision-0200-v3-scaled.json --out rebuilt
+
+# 3. Native-window 3-arm comparison: stock1m (n=15, 35 steps)
+tar -xzf penpi-0200-stock1m-clean-20261223.tar.gz
+(cd penpi-0200-stock1m-clean-20261223 && sha256sum -c SHA256SUMS)
+node src/cli.ts summarize penpi-0200-stock1m-clean-20261223/v020-stock1m-clean-20261223 --decision configs/decision-0200-stock1m.json --out rebuilt
+
+# 4. Pin-pressure diagnostic (n=10, 35 steps)
+tar -xzf penpi-0200-pin-pressure-clean-20261223.tar.gz
+(cd penpi-0200-pin-pressure-clean-20261223 && sha256sum -c SHA256SUMS)
+node src/cli.ts summarize penpi-0200-pin-pressure-clean-20261223/v020-pin-pressure-clean-20261223 --decision configs/decision-0200-v3-scaled.json --out rebuilt
+```
+
+### `v0.1.0` studies (`PENpi 0.10.0` vs. `Pi v1.6.0`)
 
 ```sh
 # 1. Held-out matched-length study (2026-12-02, 35.0 vs. 35.0 filler steps, fresh seed)

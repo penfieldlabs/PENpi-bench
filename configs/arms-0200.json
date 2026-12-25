@@ -1,0 +1,90 @@
+{
+	"description": "PENpi-bench v0.2.0 arms: upstream stock Pi v1.10.0 at 200k (stock) and native 1M (stock-1m with allowNoEviction: true), plus PENpi v0.11.1 release candidate (candidate, engine-only.ts at 200k). All arms share identical retry and cache-warming settings.",
+	"common": {
+		"settings": {
+			"cacheWarming": "off",
+			"enableInstallTelemetry": false,
+			"quietStartup": true,
+			"retry": {
+				"maxRetries": 8,
+				"baseDelayMs": 2000,
+				"maxAgentDelayMs": 30000
+			}
+		},
+		"piArgs": [],
+		"why": {
+			"cacheWarming": "Background cache-warming requests cost credits outside the session; disabled identically across all arms.",
+			"enableInstallTelemetry": "Units run offline (PI_OFFLINE=1) and must not call any endpoint other than the model.",
+			"quietStartup": "Suppresses startup banner; no effect on model context.",
+			"retry": "8 retries with 2 s base and 30 s cap across every arm so transient 429 bursts do not drop pairs."
+		}
+	},
+	"estimatorAssumes": {
+		"pin": true,
+		"notice": false
+	},
+	"arms": [
+		{
+			"id": "stock",
+			"label": "Stock Pi v1.10.0 (200k declared window, built-in compaction)",
+			"modelRole": "primary",
+			"engine": null,
+			"settings": {
+				"compaction": {
+					"enabled": true
+				}
+			},
+			"why": "Upstream Pi v1.10.0 defaults with auto-compaction enabled at the 200k declared context window."
+		},
+		{
+			"id": "stock-1m",
+			"label": "Stock Pi v1.10.0 native 1M window (no artificial 200k cap)",
+			"modelRole": "long",
+			"agent": "stock",
+			"engine": null,
+			"allowNoEviction": true,
+			"settings": {
+				"compaction": {
+					"enabled": true
+				}
+			},
+			"why": "Native 1M context window baseline (ds-1m, 1,048,576 tokens) without artificial 200k compaction pressure; allowNoEviction permits valid units with zero compactions."
+		},
+		{
+			"id": "candidate",
+			"label": "PENpi v0.11.1 (200k declared window, built-in engine-only.ts)",
+			"modelRole": "primary",
+			"agent": "candidate",
+			"engine": {
+				"builtin": true,
+				"entry": ".pi/extensions/penpi/engine-only.ts"
+			},
+			"settings": {},
+			"why": "PENpi v0.11.1 built-in context engine on shipping defaults through engine-only.ts (no Penfield cross-session memory or MCP)."
+		},
+		{
+			"id": "stock-high",
+			"label": "Stock Pi v1.10.0 at thinking high (200k)",
+			"modelRole": "primaryHigh",
+			"engine": null,
+			"settings": {
+				"compaction": {
+					"enabled": true
+				}
+			},
+			"why": "High-thinking baseline paired with candidate-high."
+		},
+		{
+			"id": "candidate-high",
+			"label": "PENpi v0.11.1 at thinking high (200k)",
+			"modelRole": "primaryHigh",
+			"agent": "candidate",
+			"engine": {
+				"builtin": true,
+				"entry": ".pi/extensions/penpi/engine-only.ts"
+			},
+			"settings": {},
+			"why": "High-thinking candidate paired with stock-high."
+		}
+	]
+}

@@ -1,0 +1,75 @@
+{
+	"notes": [
+		"PENpi-bench v0.2.0 scaled v3 decision config for n=20 held-out v3-hard and v3-twostep-r2 runs (and also used for n=10 pin-pressure diagnostic runs, which are evaluated as standalone diagnostic runs outside GATE_SETS): compares PENpi v0.11.1 (candidate) against upstream stock Pi v1.10.0 (stock).",
+		"Replaces the legacy 4-session gate limits (MAX_RERUNS=6, TESTABILITY_MAX=8, MAX_LEFT_OUT=1, COUNT_LINE=4, ceilingMisses=1) with scaled gateLimits for n=20 v3 sessions while preserving strict ANSWER: scoring, module compliance, by-cause timeouts, and symmetric arm failures."
+	],
+	"version": 4,
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"gateLimits": {
+		"maxReruns": 12,
+		"maxLeftOut": {
+			"v2": 3,
+			"v3-hard": 2,
+			"v3-twostep-r2": 2
+		},
+		"testabilityMax": 24,
+		"countLine": 8,
+		"ceilingMisses": 2,
+		"t1CeilingNotCompliant": 2
+	},
+	"timeouts": "by-cause",
+	"armFailures": true,
+	"armFailureKinds": "symmetric",
+	"scorer": "strict",
+	"moduleNotFound": "not compliant",
+	"clientErrors": "arm failure",
+	"fixedFloor": {
+		"reference": null,
+		"noReferenceBecause": "v0.2.0 held-out v3 / diagnostic runs compare PENpi v0.11.1 directly against stock Pi v1.10.0 without a separate prior-release reference arm"
+	},
+	"noisyBaseline": {
+		"earlierRuns": [],
+		"maxFactDrop": 0.1,
+		"summaryValues": {
+			"k": 4,
+			"m": 2
+		},
+		"whenFlagged": "floor or repeat",
+		"notApplicable": {
+			"a": "first n=20 held-out v3 / diagnostic series on Pi v1.10.0 and PENpi v0.11.1",
+			"b": "v3 hard/two-step and pin-pressure diagnostic sets do not use v2's 10-fact compaction-summary calibration (and have no fixedFloor reference)"
+		}
+	},
+	"providerPinFlag": {
+		"maxNotReturned": 0.1,
+		"noProviderName": "flag",
+		"endpoints": "flag"
+	},
+	"headline": true,
+	"shipGate": {
+		"treatment": "candidate",
+		"baseline": "stock",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		},
+		"noSummarization": true,
+		"taskMargin": 0.05,
+		"summarization": {
+			"contentCheck": true,
+			"auxiliary": []
+		}
+	},
+	"comparisons": [
+		[
+			"candidate",
+			"stock"
+		]
+	]
+}

@@ -57,9 +57,9 @@ function open(path: string, tmp: string[]): string {
 }
 
 export function floorCheck(runArg: string, refArg: string, decision: DecisionFile): string[] {
-	const partial = decision.fixedFloor?.reference && "inputsSha256" in decision.fixedFloor.reference ? decision.fixedFloor.reference : undefined;
-	if (!decision.fixedFloor || !partial) throw new Error("this decision has no partial fixed floor with a pinned reference");
 	const f = decision.fixedFloor;
+	if (!f || f.reference === null || !("inputsSha256" in f.reference)) throw new Error("this decision has no partial fixed floor with a pinned reference");
+	const partial = f.reference;
 	const g = decision.shipGate;
 	const tmp: string[] = [];
 	try {

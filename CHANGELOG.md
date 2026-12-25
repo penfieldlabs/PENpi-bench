@@ -2,6 +2,30 @@
 
 All notable changes to PENpi-bench are documented in this file.
 
+## [0.2.0] — 2026-12-25
+
+### Added
+- **Four-study v0.2.0 benchmark suite (`PENpi v0.11.1` vs. `Pi v1.10.0`):**
+  - **Primary study (`v3-twostep-r3`, `n=20`, clean full run, no replacements):** `taskset/taskset-v3-twostep-r3-0200-heldout.json` (seed `v3-twostep-r3-0200-h1`), `configs/decision-0200-v3-twostep-r3.json` (`maxVoidFacts: 0`), `configs/profiles/penpi-0200-v3-twostep-r3.json` (matched `34+42` pre/post replant filler steps, `enforcePlantExposure: true`, executed at `--concurrency 1`). Achieved `159/160` (`99.4%`) vs. `45/160` (`28.1%`) exact recall (`+71.3 pts`, 20–0–0 sessions, `0/320` void facts; `19`-pair sensitivity `151/152` vs. `44/152` = `+70.4 pts`; within 2,000 chars: `116/117` `99.1%` vs. `44/117` `37.6%` = `+61.5 pts`; past 2,000 chars: `43/43` `100.0%` vs. `1/43` `2.3%` = `+97.7 pts`; reachable `within_2k` two-step pointers: `37/37` `100.0%` vs. `1/37` `2.7%` = `+97.3 pts`).
+  - **Secondary study (`v3-hard`, `n=20`, recovered supplementary evidence):** `taskset/taskset-v3-hard-0200-heldout.json`, `configs/profiles/penpi-0200-v3-hard.json` (matched `34+40` steps). Reported with full recovery provenance (`attempt-ledger.json` + scrubbed recovery supplement): `157/160` vs. `68/160` (`+55.6 pts`) all scheduled, `152/153` vs. `66/153` (`+56.2 pts`) common non-void, beside the original 12-pair `REPEAT RUN` (`95/96` vs. `45/96`).
+  - **Native-window comparison (`stock1m`, `n=15`, 3 arms):** `taskset/taskset-v2-0200-stock1m.json`, `configs/profiles/penpi-0200-stock1m.json`, `configs/arms-0200.json` (`stock-1m` with `allowNoEviction: true`). `Pi v1.10.0 (native 1M)` `105/105` exact vs. `PENpi v0.11.1` (`200k`) `102/105` exact / `105/105` normalized vs. `Pi v1.10.0` (`200k`) `71/105` exact / `75/105` normalized, with `PENpi v0.11.1` at ~36.3% lower billed cost and 64.7% fewer prompt tokens than `Pi v1.10.0 (native 1M)` under 91.3–97.5% cache-read reuse.
+  - **Pin-pressure diagnostic (`pin-pressure`, `n=10`):** `taskset/taskset-pin-pressure-0200.json`, `configs/profiles/penpi-0200-pin-pressure.json` (`100/100` vs. `81/100`, `+19.0 pts`; explicit source split: `60/60` vs. `60/60` tie on long user-stated facts, `40/40` vs. `21/40` `+47.5 pts` on file/tool facts).
+- **Active plant/replant exposure enforcement (`src/taskgen-twostep.ts`, `src/hard-facts.ts`, `src/unit.ts`, `src/config.ts`, `src/gate.ts`, `src/summarize.ts`):**
+  - Strict full-read (`read` tool, no `offset`/`limit`/pipes/filters) and verbatim-run prompts in `v3-twostep-r3`, non-truncation assertions (`< 1,500` lines and `< 40 KB`), zero filler-collision verification, and section-index spillover fix (`minIdx = 2`).
+  - Symmetric per-step exposure verification (`checkStepExposure`) with at most 1 verbatim follow-up turn on non-staged steps, end-of-phase fail-fast (`checkPhaseExposure`) before filler/probes, `stateDir` blocking in `toolGuardSource`, and `maxVoidFacts: 0` enforcement in both single-run ship gate and multi-set `readGate`.
+  - Explicit `### Hard-fact exposure and common-exposure accuracy` tables (`hardExposure` in `summary.json`) and `Fact recall by source` breakdowns in `summary.md`.
+- **Canonical resume & export pipeline (`src/summarize.ts`, `src/run.ts`, `src/cli.ts`, `src/pack.ts`):**
+  - `summarizeRun(..., { out })` always emits matching `<out>.probes.jsonl` alongside `.md` and `.json`.
+  - Completed `--resume` runs and `cli.ts finalize-run <runDir> [--archive-dir <dir>]...` rotate pre-resume root snapshots into `history/pre-resume-<stamp>/`, regenerate canonical root `summary.{md,json}` + `probes.jsonl`, and write `attempt-ledger.json`.
+  - `src/pack.ts` now includes canonical `probes.jsonl` and `attempt-ledger.json` in standard run tarballs and adds repeatable `--supplement <dir>[=<dest>]` and `filePattern` redactions for scrubbing and checksum-verifying recovery archives (`history/` + sibling invalid-attempt directories).
+- **Harness & isolation improvements (`src/armfail.ts`, `src/isolation.ts`, `src/run.ts`, `src/unit.ts`, `src/estimate.ts`, `src/summarize.ts`):**
+  - Matched pre/post replant filler schedules (`fixedPreReplantSteps`, `fixedPostReplantSteps`, `minFillerEvents`), host-backed `/tmp`, `/var/tmp`, `/dev/shm`, `$TMPDIR` phase-boundary wipes, shared `SpendBudget` reservation/cap accounting across workers and resumes, OpenRouter `/key` delta & billing-completeness reconciliation, interactive vs. billing-lookup wall-time separation, dynamic position-based (`offset >= 2,000`) `within_2k` vs. `past_2k` fact stratification, and an offline docs-provenance CI guard (`test/docs-provenance.test.ts`).
+
+### Fixed
+- **Timeout-cause diagnostic (`src/timeouts.ts`):** Fixed `probeCause()` so an early-closed HTTP 200 generation carrying a stale `clientAborted` flag followed by a long-running agent-started tool is accurately diagnosed as an agent-started tool timeout (not `"timed out still generating"`), preserving the frozen timeout-by-cause disposition (`keep pair, score probe as miss`).
+- **GPG-signing-safe git fixtures (`src/repo.ts`, `test/*.test.ts`):** Pass `-c commit.gpgsign=false` in all fixture commits so `npm test` passes cleanly on machines with global GPG commit signing enabled.
+- **Default profile & CI (`package.json`, `src/cli.ts`, `scripts/build-pi.sh`):** Updated default `npm run bench` profile to `configs/profiles/penpi-0200-v3-twostep-r3.json` and baseline Pi build to `v1.10.0`.
+
 ## [0.1.1] — 2026-12-19
 
 ### Fixed

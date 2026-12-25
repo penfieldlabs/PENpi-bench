@@ -1,0 +1,70 @@
+{
+	"notes": [
+		"PENpi-bench v0.2.0 3-arm native-1M comparison decision config: compares PENpi v0.11.1 (candidate, 200k ceiling) against upstream stock Pi v1.10.0 at 200k (stock) and native 1M (stock-1m, allowNoEviction: true) on DeepSeek V4.1 Flash 1017 (fp4).",
+		"Primary gate compares candidate vs stock on identical 200k ceilings; paired comparisons also report candidate vs stock-1m and stock-1m vs stock."
+	],
+	"version": 4,
+	"confidence": 0.95,
+	"pairs": {
+		"maxDroppedFraction": 0.1
+	},
+	"timeouts": "by-cause",
+	"armFailures": true,
+	"armFailureKinds": "symmetric",
+	"scorer": "strict",
+	"moduleNotFound": "not compliant",
+	"clientErrors": "arm failure",
+	"fixedFloor": {
+		"reference": null,
+		"noReferenceBecause": "v0.2.0 3-arm study compares candidate directly against stock (200k) and stock-1m (native 1M) in the same run"
+	},
+	"noisyBaseline": {
+		"earlierRuns": [],
+		"maxFactDrop": 0.1,
+		"summaryValues": {
+			"k": 5,
+			"m": 3
+		},
+		"whenFlagged": "floor or repeat",
+		"notApplicable": {
+			"a": "first 3-arm native-1M study on Pi v1.10.0 and PENpi v0.11.1"
+		}
+	},
+	"providerPinFlag": {
+		"maxNotReturned": 0.1,
+		"noProviderName": "flag",
+		"endpoints": "flag"
+	},
+	"headline": true,
+	"shipGate": {
+		"treatment": "candidate",
+		"baseline": "stock",
+		"factMetric": "exact",
+		"maxRetrievedTokensFraction": 0.1,
+		"maxRetrievalCutsPerProbe": 0.25,
+		"compliance": {
+			"reading": "module",
+			"margin": 0.05
+		},
+		"noSummarization": true,
+		"taskMargin": 0.05,
+		"summarization": {
+			"contentCheck": true,
+			"auxiliary": []
+		}
+	},
+	"comparisons": [
+		[
+			"candidate",
+			"stock"
+		],
+		[
+			"candidate",
+			"stock-1m"
+		],
+		[
+			"stock-1m",
+			"stock"
+		]
+	]
+}

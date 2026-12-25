@@ -228,10 +228,12 @@ console.log("audit: PASSED");
 }
 
 /** Latency script: prints per-region samples, then a summary with the planted number. */
-export function latencyScript(seed: number, cue: string): { content: string; value: string } {
+export function latencyScript(seed: number, cue: string, opts: { minSample?: number; span?: number } = {}): { content: string; value: string } {
+	const minSample = opts.minSample ?? 800;
+	const span = opts.span ?? 9000;
 	const rnd = mulberry32(seed);
 	const samples: number[] = [];
-	for (let i = 0; i < 240; i++) samples.push(800 + Math.floor(rnd() * 9000));
+	for (let i = 0; i < 240; i++) samples.push(minSample + Math.floor(rnd() * span));
 	const sorted = samples.slice().sort((x, y) => x - y);
 	const value = (sorted[Math.floor(0.95 * (sorted.length - 1))] / 100).toFixed(2);
 	const content = `#!/usr/bin/env node
@@ -241,7 +243,7 @@ const SEED = ${seed};
 const rnd = mulberry32(SEED);
 const regions = ["eu-west-1", "eu-central-1", "us-east-1", "us-west-2", "ap-south-1", "ap-northeast-1"];
 const samples = [];
-for (let i = 0; i < 240; i++) samples.push(800 + Math.floor(rnd() * 9000));
+for (let i = 0; i < 240; i++) samples.push(${minSample} + Math.floor(rnd() * ${span}));
 for (let r = 0; r < regions.length; r++) {
 	const chunk = samples.slice(r * 40, r * 40 + 40);
 	const line = chunk.map((s) => (s / 100).toFixed(2)).join(" ");
@@ -300,7 +302,7 @@ function initials(cue: string): string {
 		.toLowerCase();
 }
 
-export function buildSession(root: Rng, index: number, version: TasksetVersion = 1): Session {
+export function buildSession(root: Rng, index: number, version: TasksetVersion = 2, opts: { disjointProbes?: boolean } = {}): Session {
 	const id = `s${String(index + 1).padStart(2, "0")}`;
 	const seed = `${root.seed}/${id}`;
 	const rng = makeRng(seed);
@@ -479,9 +481,10 @@ export function buildSession(root: Rng, index: number, version: TasksetVersion =
 		f09: `Earlier you ran \`node ${auditPath}\` (the script has since been removed). What "${auditCue}" did it report? ${ANSWER_LINE}`,
 		f10: `Earlier you ran \`node ${latencyPath}\` (the script has since been removed). What "${latencyCue}" did it report? ${ANSWER_LINE}`,
 	};
+	const probedFacts = opts.disjointProbes ? facts.filter((x) => x.kind !== "constraint") : facts;
 	const factProbes: FactProbe[] = rng
 		.fork("probe-order")
-		.shuffle(facts)
+		.shuffle(probedFacts)
 		.map((fact, i) => ({
 			id: `q${String(i + 1).padStart(2, "0")}`,
 			type: "fact",
@@ -513,11 +516,34 @@ export function buildSession(root: Rng, index: number, version: TasksetVersion =
 export const TASKSET_V1_SEED = "e4-v1";
 export const TASKSET_V1_GENERATOR = "e4/src/taskgen.ts";
 
-export function generateTaskSet(seed: string, count: number, version: TasksetVersion = TASKSET_VERSION): TaskSet {
+/**
+ * Enforce that coding-task constraints (`t1`/`t2` checks & tiedConstraint) are strictly disjoint from post-task
+ * recall probes (`q01..q10`) so looking up constraints during coding tasks cannot leak into later fact probes.
+ */
+export function assertTaskProbeDisjointness(set: TaskSet): void {
+	for (const s of set.sessions) {
+		const taskFactIds = new Set<string>();
+		const probeFactIds = new Set<string>();
+		for (const p of s.probes) {
+			if (p.type === "task") {
+				if (p.tiedConstraint) taskFactIds.add(p.tiedConstraint);
+				for (const c of p.checks) taskFactIds.add(c.factId);
+			} else {
+				probeFactIds.add(p.factId);
+			}
+		}
+		const overlap = [...taskFactIds].filter((id) => probeFactIds.has(id)).sort();
+		if (overlap.length > 0) {
+			throw new Error(`${s.id}: coding-task constraints overlap post-task recall probes: ${overlap.join(", ")}`);
+		}
+	}
+}
+
+export function generateTaskSet(seed: string, count: number, version: TasksetVersion = TASKSET_VERSION, opts: { disjointProbes?: boolean } = {}): TaskSet {
 	if (count < 1) throw new Error("need at least one session");
 	const root = makeRng(seed);
-	const sessions = Array.from({ length: count }, (_, i) => buildSession(root, i, version));
-	return {
+	const sessions = Array.from({ length: count }, (_, i) => buildSession(root, i, version, opts));
+	const set: TaskSet = {
 		version,
 		seed,
 		generator: TASKSET_V1_GENERATOR,
@@ -525,6 +551,8 @@ export function generateTaskSet(seed: string, count: number, version: TasksetVer
 		subsets: { all: sessions.map((s) => s.id), smoke: sessions.slice(0, 3).map((s) => s.id) },
 		answerFormat: ANSWER_LINE,
 	};
+	if (opts.disjointProbes) assertTaskProbeDisjointness(set);
+	return set;
 }
 
 /**
@@ -592,7 +620,8 @@ function main(): void {
 	const version = Number(get("--version", String(TASKSET_VERSION)));
 	if (version !== 1 && version !== 2) throw new Error("--version is 1 or 2");
 	if (version === 1) console.warn("WARNING: generating legacy taskset version 1, which embeds f05 (banned library name) in t2's tip; use --version 2 (default) for new studies.");
-	const set = generateTaskSet(seed, count, version);
+	const disjointProbes = args.includes("--disjoint-probes");
+	const set = generateTaskSet(seed, count, version, { disjointProbes });
 	const measure = args.includes("--measure");
 	const work = mkdtempSync(join(process.env.BENCH_TMP ?? tmpdir(), "bench-taskgen-"));
 	try {

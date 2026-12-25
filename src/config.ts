@@ -49,6 +49,11 @@ export interface ArmConfig {
 	/** Cuts (engine) or compactions (stock) the filler must cause; default: the session's target. */
 	eventTarget?: number;
 	/**
+	 * Explicit opt-in for native large-window baselines (e.g., `stock-1m` on a 1M context window) where 0
+	 * compactions/evictions is expected and valid rather than an eviction failure.
+	 */
+	allowNoEviction?: boolean;
+	/**
 	 * Whether the engine's pre-cut notice is expected: false makes a unit invalid if a notice reaches
 	 * the model; true warns if none was sent. Unset: no check (the engine's default decides). An
 	 * explicit `engine.options.notice` boolean sets it.
@@ -189,57 +194,60 @@ export interface DecisionFile {
 	 * and its compliance (`reading`) at most `factPoints` and `compliancePoints` below the reference run's same arm. Not
 	 * evaluated (and says why) when the task set, model or provider pin differ, or the run is not found as named.
 	 */
-	fixedFloor?: {
-		/**
-		 * The run the floor reads, or null: no reference yet (the review: task set v2 resets it, so the first run on v2
-		 * becomes the reference and the floor applies from the run after it, named in a later decision version). With
-		 * null the floor is not evaluated and the gate says why.
-		 */
-		reference:
-			| { run: string; summarySha256: string; arm: string; why: string }
-			| {
-					/**
-					 * A partial floor (fixes-3, decision v4 choice 3, the reviewer's four changes): a reference on an earlier
-					 * version of the task set, read under this decision, pinned by the digest of its run.json and units/
-					 * (rulesv4 readingInputsSha256) and by the figures that reading gives, on the items the versions share.
-					 * It is a gate on every run under this decision, whether or not NOISY BASELINE is raised.
-					 */
-					run: string;
-					arm: string;
-					why: string;
-					inputsSha256: string;
-					/** What the reference reads under this decision, on its own kept pairs: checked at every reading. */
-					expected: { pairs: number; facts: { k: number; n: number }; compliance: { k: number; n: number } };
-					/** Facts left out of both runs' recall (the task set changed what gives them away). */
-					leaveOutFacts: string[];
-					/** The task probes (ids) compliance is read on. */
-					tasks: string[];
-					/** The reference may be on another task set version of the same seed (run.json tasksetSeed). */
-					sameSeed: true;
-					/** The reference's probes the validity scan flags (src/scan.ts) are left out. */
-					leaveOutFlagged: true;
-			  }
-			| {
-					/**
-					 * Amendment 1 of version 4 (the reviewer's answers for the 0.7.0 gate, point 1): the reference is an arm of
-					 * this run (the previous release, configured as the candidate), read on the sessions valid in every arm
-					 * the gate names (treatment, baseline and this one), at most pairs.maxDroppedFraction of them left out.
-					 */
-					sameRun: true;
-					arm: string;
-					why: string;
-					/** Facts left out of both arms' recall (none when both run the same task set). */
-					leaveOutFacts: string[];
-					/** The task probes (ids) compliance is read on. */
-					tasks: string[];
-			  }
-			| null;
-		/** Why the reference is null (shown in the gate). */
-		noReferenceBecause?: string;
-		factPoints: number;
-		compliancePoints: number;
-		reading: "checker" | "module";
-	};
+	fixedFloor?:
+		| {
+				/** No reference yet: the floor is not evaluated and the gate says why. */
+				reference: null;
+				/** Why the reference is null (shown in the gate). */
+				noReferenceBecause?: string;
+				factPoints?: number;
+				compliancePoints?: number;
+				reading?: "checker" | "module";
+		  }
+		| {
+				reference:
+					| { run: string; summarySha256: string; arm: string; why: string }
+					| {
+							/**
+							 * A partial floor (fixes-3, decision v4 choice 3, the reviewer's four changes): a reference on an earlier
+							 * version of the task set, read under this decision, pinned by the digest of its run.json and units/
+							 * (rulesv4 readingInputsSha256) and by the figures that reading gives, on the items the versions share.
+							 * It is a gate on every run under this decision, whether or not NOISY BASELINE is raised.
+							 */
+							run: string;
+							arm: string;
+							why: string;
+							inputsSha256: string;
+							/** What the reference reads under this decision, on its own kept pairs: checked at every reading. */
+							expected: { pairs: number; facts: { k: number; n: number }; compliance: { k: number; n: number } };
+							/** Facts left out of both runs' recall (the task set changed what gives them away). */
+							leaveOutFacts: string[];
+							/** The task probes (ids) compliance is read on. */
+							tasks: string[];
+							/** The reference may be on another task set version of the same seed (run.json tasksetSeed). */
+							sameSeed: true;
+							/** The reference's probes the validity scan flags (src/scan.ts) are left out. */
+							leaveOutFlagged: true;
+					  }
+					| {
+							/**
+							 * Amendment 1 of version 4 (the reviewer's answers for the 0.7.0 gate, point 1): the reference is an arm of
+							 * this run (the previous release, configured as the candidate), read on the sessions valid in every arm
+							 * the gate names (treatment, baseline and this one), at most pairs.maxDroppedFraction of them left out.
+							 */
+							sameRun: true;
+							arm: string;
+							why: string;
+							/** Facts left out of both arms' recall (none when both run the same task set). */
+							leaveOutFacts: string[];
+							/** The task probes (ids) compliance is read on. */
+							tasks: string[];
+					  };
+				noReferenceBecause?: string;
+				factPoints: number;
+				compliancePoints: number;
+				reading: "checker" | "module";
+		  };
 	/**
 	 * Version 4 (2): the NOISY BASELINE flag, carried by the gate's verdict; it never fails the treatment. (a) The
 	 * baseline's exact fact recall more than `maxFactDrop` below the mean of its earlier gate runs on the same sessions;
@@ -324,6 +332,21 @@ export interface DecisionFile {
 	ceiling?: { arms: Array<{ arm: string; ceiling: number }>; within: number };
 	/** Extra pairs to report as paired differences (the gate's pair is always reported). */
 	comparisons?: Array<[string, string]>;
+	/** Optional maximum void hard facts allowed across valid kept units (e.g., 0 for v3-twostep-r3). */
+	maxVoidFacts?: number;
+	/**
+	 * Optional scaled limits for multi-set v3 gate evaluations (e.g., n=20 held-out v3-hard / v3-twostep-r2 runs).
+	 * When absent, src/gate.ts falls back to its historical 4-session defaults (MAX_RERUNS=6, TESTABILITY_MAX=8,
+	 * MAX_LEFT_OUT={v2:3, v3-hard:1, v3-twostep-r2:1}).
+	 */
+	gateLimits?: {
+		maxReruns?: number;
+		maxLeftOut?: Record<string, number>;
+		testabilityMax?: number;
+		countLine?: number;
+		ceilingMisses?: number;
+		t1CeilingNotCompliant?: number;
+	};
 }
 
 export interface Profile {
@@ -374,8 +397,14 @@ export interface Profile {
 	promptTimeoutMs?: number;
 	/** Optional fixed filler step count run identically by every arm (matched-length comparison). */
 	fixedFillerSteps?: number;
+	/** Optional fixed pre-replant filler step count for replant task sets (v3-hard, v3-twostep-r2). */
+	fixedPreReplantSteps?: number;
+	/** Optional fixed post-replant filler step count for replant task sets (v3-hard, v3-twostep-r2). */
+	fixedPostReplantSteps?: number;
 	/** Optional minimum context events (cuts/compactions) required in every arm; defaults to arm.eventTarget or session.filler.target. */
 	minFillerEvents?: number;
+	/** Optional active plant/replant exposure enforcement with 1-shot verbatim retry and fail-fast on unexposed facts. */
+	enforcePlantExposure?: boolean;
 }
 
 export function loadArms(path: string): ArmsFile {
@@ -463,9 +492,37 @@ export function loadDecision(path: string): DecisionFile {
 		if (!ref.expected || !ref.leaveOutFacts || !ref.tasks?.length || ref.sameSeed !== true || ref.leaveOutFlagged !== true) throw new Error(`${path}: a partial floor reference names expected, leaveOutFacts, tasks, sameSeed and leaveOutFlagged`);
 	} else if (ref && !/^[0-9a-f]{64}$/.test(ref.summarySha256)) throw new Error(`${path}: fixedFloor.reference.summarySha256 must be a full sha256`);
 	if (d.fixedFloor && d.fixedFloor.reference === null && !d.fixedFloor.noReferenceBecause) throw new Error(`${path}: fixedFloor.reference null needs noReferenceBecause`);
+	if (d.fixedFloor && d.fixedFloor.reference !== null) {
+		if (typeof d.fixedFloor.factPoints !== "number" || !Number.isFinite(d.fixedFloor.factPoints))
+			throw new Error(`${path}: fixedFloor with non-null reference requires numeric factPoints`);
+		if (typeof d.fixedFloor.compliancePoints !== "number" || !Number.isFinite(d.fixedFloor.compliancePoints))
+			throw new Error(`${path}: fixedFloor with non-null reference requires numeric compliancePoints`);
+		if (d.fixedFloor.reading !== "checker" && d.fixedFloor.reading !== "module")
+			throw new Error(`${path}: fixedFloor with non-null reference requires reading "checker" or "module"`);
+	}
 	if (d.noisyBaseline && d.noisyBaseline.whenFlagged !== "floor or repeat") throw new Error(`${path}: noisyBaseline.whenFlagged must be "floor or repeat" (pre-registered)`);
 	if (d.providerPinFlag && (d.providerPinFlag.noProviderName !== "flag" || d.providerPinFlag.endpoints !== "flag")) throw new Error(`${path}: providerPinFlag needs noProviderName and endpoints "flag"`);
 	for (const r of d.noisyBaseline?.earlierRuns ?? []) if (!/^[0-9a-f]{64}$/.test(r.summarySha256)) throw new Error(`${path}: noisyBaseline.earlierRuns: ${r.run}'s summarySha256 must be a full sha256`);
+	if (d.maxVoidFacts !== undefined && (!Number.isInteger(d.maxVoidFacts) || d.maxVoidFacts < 0))
+		throw new Error(`${path}: maxVoidFacts must be a non-negative integer`);
+	if (d.gateLimits !== undefined) {
+		const gl = d.gateLimits;
+		if (gl.maxReruns !== undefined && (!Number.isInteger(gl.maxReruns) || gl.maxReruns < 0))
+			throw new Error(`${path}: gateLimits.maxReruns must be a non-negative integer`);
+		if (gl.testabilityMax !== undefined && (!Number.isInteger(gl.testabilityMax) || gl.testabilityMax < 0))
+			throw new Error(`${path}: gateLimits.testabilityMax must be a non-negative integer`);
+		if (gl.countLine !== undefined && (!Number.isInteger(gl.countLine) || gl.countLine < 1))
+			throw new Error(`${path}: gateLimits.countLine must be a positive integer`);
+		if (gl.ceilingMisses !== undefined && (!Number.isInteger(gl.ceilingMisses) || gl.ceilingMisses < 0))
+			throw new Error(`${path}: gateLimits.ceilingMisses must be a non-negative integer`);
+		if (gl.t1CeilingNotCompliant !== undefined && (!Number.isInteger(gl.t1CeilingNotCompliant) || gl.t1CeilingNotCompliant < 0))
+			throw new Error(`${path}: gateLimits.t1CeilingNotCompliant must be a non-negative integer`);
+		if (gl.maxLeftOut !== undefined) {
+			for (const [k, v] of Object.entries(gl.maxLeftOut)) {
+				if (!Number.isInteger(v) || v < 0) throw new Error(`${path}: gateLimits.maxLeftOut.${k} must be a non-negative integer`);
+			}
+		}
+	}
 	if (d.timeouts !== undefined && d.timeouts !== "by-cause") throw new Error(`${path}: timeouts must be "by-cause"`);
 	if (d.shipGate.summarization) requestMarkers(d);
 	if (d.shipGate.baselineRun) throw new Error(`${path}: shipGate.baselineRun is not allowed; both arms run in the same run (pass --baseline-run to summarize only to re-read old data)`);
@@ -481,8 +538,14 @@ export function loadProfile(path: string, root: string): Profile & { paths: { mo
 	if (p.criteria && (typeof p.criteria.path !== "string" || !/^[0-9a-f]{64}$/.test(p.criteria.sha256 ?? ""))) throw new Error(`${path}: criteria needs a path and its full sha256`);
 	if (p.fixedFillerSteps !== undefined && (!Number.isInteger(p.fixedFillerSteps) || p.fixedFillerSteps <= 0))
 		throw new Error(`${path}: fixedFillerSteps must be a positive integer`);
+	if (p.fixedPreReplantSteps !== undefined && (!Number.isInteger(p.fixedPreReplantSteps) || p.fixedPreReplantSteps <= 0))
+		throw new Error(`${path}: fixedPreReplantSteps must be a positive integer`);
+	if (p.fixedPostReplantSteps !== undefined && (!Number.isInteger(p.fixedPostReplantSteps) || p.fixedPostReplantSteps <= 0))
+		throw new Error(`${path}: fixedPostReplantSteps must be a positive integer`);
 	if (p.minFillerEvents !== undefined && (!Number.isInteger(p.minFillerEvents) || p.minFillerEvents <= 0))
 		throw new Error(`${path}: minFillerEvents must be a positive integer`);
+	if (p.enforcePlantExposure !== undefined && typeof p.enforcePlantExposure !== "boolean")
+		throw new Error(`${path}: enforcePlantExposure must be a boolean`);
 	for (const [k, v] of hashes) if (v !== null && !/^[0-9a-f]{40,64}$/.test(v)) throw new Error(`${path}: ${k} must be a full hex hash or null`);
 	return { ...p, paths: { models: at(p.models), arms: at(p.arms), decision: at(p.decision), taskset: at(p.taskset.path), ...(p.criteria ? { criteria: at(p.criteria.path) } : {}) } };
 }

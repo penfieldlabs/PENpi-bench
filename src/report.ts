@@ -17,9 +17,9 @@ import { engineTelemetry } from "./collector.ts";
 import { type LogLine, parseEngineLog, type WarningLine } from "./enginelog.ts";
 import { complianceGate, compliant } from "./compliance.ts";
 import { type DecisionFile, loadDecision } from "./config.ts";
-import { newcombe, zFor } from "./stats.ts";
+import { fmtProp, newcombe, zFor } from "./stats.ts";
 import { renderReplay, replayRun } from "./replay.ts";
-import { buildTrees, loadResults, pinnedDecisionPath, prepareArms, REPORT_ONLY_VERDICT, summarizeRun, summaryWriteProblem } from "./summarize.ts";
+import { type ArmSummary, buildTrees, loadResults, pinnedDecisionPath, prepareArms, REPORT_ONLY_VERDICT, summarizeRun, summaryWriteProblem } from "./summarize.ts";
 import type { TaskProbeResult, UnitResult } from "./unit.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -347,7 +347,8 @@ export function reportRun(runDir: string, opts: { treatment?: string; decisionPa
 					: `compliance gate fails by ${Number.isFinite(shortfall) ? shortfall : "more than the remaining"} tasks: not the one-or-two-task contingency`,
 		};
 	}
-	return { runDir, run: String(run.runName ?? runDir), treatment, decisionFile: basename(decisionPath), units, gate, decisions, contingency, compliance: summary.json.compliance, buildTrees: buildTrees(run) };
+	const armSummary = ((summary.json.armsOnKeptPairs as Record<string, ArmSummary> | null)?.[treatment] ?? (summary.json.arms as Record<string, ArmSummary> | undefined)?.[treatment]);
+	return { runDir, run: String(run.runName ?? runDir), treatment, decisionFile: basename(decisionPath), units, gate, decisions, contingency, compliance: summary.json.compliance, recallByTruncation: armSummary?.byTruncation ?? null, buildTrees: buildTrees(run) };
 }
 
 /** complianceGate's pass condition on counts alone (same Newcombe interval and tolerance), for the shortfall search. */
@@ -426,6 +427,17 @@ export function renderReport(r: ReturnType<typeof reportRun>): string {
 	out.push(...r.units.map((u) => `| ${u.unit} | ${u.valid ? "yes" : "NO"} | $${u.costUsd.toFixed(4)} | ${u.costSource} | $${u.piCostUsd.toFixed(4)} | ${u.thinking} | ${u.engineSha256.slice(0, 12)} | ${u.engineTreeSha256?.slice(0, 12) ?? "-"} | ${u.checkoutChanges === undefined ? "not recorded" : u.checkoutChanges === null ? "not a git checkout" : u.checkoutChanges} | ${u.resultPath} | ${u.engineLogPath} |`), "");
 
 	out.push(`## 5. ${r.gate.verdict === REPORT_ONLY_VERDICT ? "Reported only, not a gate" : "Ship gate"} (${r.decisionFile ?? "decision file"})`, "", `**${r.gate.verdict}**: ${r.gate.rule}`, "", ...r.gate.detail.map((d) => `- ${d}`), "");
+	if (r.recallByTruncation && r.recallByTruncation.past2k.exact.n > 0) {
+		out.push(
+			"### Recall by tool-output truncation horizon (within_2k vs past_2k)",
+			"",
+			`| horizon | exact | normalized |`,
+			`|---|---|---|`,
+			`| within_2k | ${fmtProp(r.recallByTruncation.within2k.exact)} | ${fmtProp(r.recallByTruncation.within2k.normalized)} |`,
+			`| past_2k (tool output) | ${fmtProp(r.recallByTruncation.past2k.exact)} | ${fmtProp(r.recallByTruncation.past2k.normalized)} |`,
+			"",
+		);
+	}
 	out.push("## 6. Contingency", "", r.contingency ? `${r.contingency.note}.${r.contingency.rerun.length ? ` Sessions where ${r.treatment} broke a rule on a task the baseline followed: ${r.contingency.rerun.join(", ")}.` : ""}` : "Not evaluated (no compliance setting or no baseline).", "");
 	return out.join("\n");
 }

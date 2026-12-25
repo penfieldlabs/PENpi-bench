@@ -184,7 +184,7 @@ test("(1, 2a, 7) the fixed floor, the NOISY BASELINE flag and the provider-pin f
 			...v4,
 			// The synthetic units have no proxy record: the summarization and content checks are left out here.
 			shipGate: { ...v4.shipGate, noSummarization: false, summarization: undefined },
-			fixedFloor: { ...v4.fixedFloor!, reference: { run: floorRun.name, summarySha256: floorRun.sha, arm: "candidate", why: "test" } },
+			fixedFloor: { factPoints: v4.fixedFloor!.factPoints!, compliancePoints: v4.fixedFloor!.compliancePoints!, reading: v4.fixedFloor!.reading!, reference: { run: floorRun.name, summarySha256: floorRun.sha, arm: "candidate", why: "test" } },
 			// The synthetic runs carry no task set, so (b) cannot be read on them: named as not applicable (review M3).
 			noisyBaseline: { ...v4.noisyBaseline!, earlierRuns: [{ run: "ref", summarySha256: ref.sha }, { run: "old", summarySha256: old.sha }], notApplicable: { b: "the synthetic runs carry no task set" } },
 		});
@@ -303,7 +303,7 @@ test("(1) the partial floor (choice 3): r2-like reference on v1 of the same seed
 		const decision = (o: { inputs?: string; facts?: number; seed?: string } = {}): DecisionFile => ({
 			...v4,
 			shipGate: { ...v4.shipGate, noSummarization: false, summarization: undefined },
-			fixedFloor: { ...v4.fixedFloor!, reference: { run: "ref-v1", arm: "candidate", why: "test", inputsSha256: o.inputs ?? inputs, expected: { pairs: 4, facts: { k: o.facts ?? 32, n: 36 }, compliance: { k: 4, n: 4 } }, leaveOutFacts: ["f5"], tasks: ["t1"], sameSeed: true, leaveOutFlagged: true } },
+			fixedFloor: { factPoints: v4.fixedFloor!.factPoints!, compliancePoints: v4.fixedFloor!.compliancePoints!, reading: v4.fixedFloor!.reading!, reference: { run: "ref-v1", arm: "candidate", why: "test", inputsSha256: o.inputs ?? inputs, expected: { pairs: 4, facts: { k: o.facts ?? 32, n: 36 }, compliance: { k: 4, n: 4 } }, leaveOutFacts: ["f5"], tasks: ["t1"], sameSeed: true, leaveOutFlagged: true } },
 			noisyBaseline: { ...v4.noisyBaseline!, notApplicable: { a: "new stock build", b: "the synthetic runs carry no task set" } },
 		});
 		const read = (run: string, d: DecisionFile) => {
@@ -346,7 +346,7 @@ test("(1) the partial floor on the sessions kept in both runs (fixes-4, judgemen
 		const d: DecisionFile = {
 			...v4,
 			shipGate: { ...v4.shipGate, noSummarization: false, summarization: undefined },
-			fixedFloor: { ...v4.fixedFloor!, reference: { run: "ref-v1", arm: "candidate", why: "test", inputsSha256: readingInputsSha256(join(runs, "ref-v1")), expected: { pairs: 12, facts: { k: 92, n: 108 }, compliance: { k: 12, n: 12 } }, leaveOutFacts: ["f5"], tasks: ["t1"], sameSeed: true, leaveOutFlagged: true } },
+			fixedFloor: { factPoints: v4.fixedFloor!.factPoints!, compliancePoints: v4.fixedFloor!.compliancePoints!, reading: v4.fixedFloor!.reading!, reference: { run: "ref-v1", arm: "candidate", why: "test", inputsSha256: readingInputsSha256(join(runs, "ref-v1")), expected: { pairs: 12, facts: { k: 92, n: 108 }, compliance: { k: 12, n: 12 } }, leaveOutFacts: ["f5"], tasks: ["t1"], sameSeed: true, leaveOutFlagged: true } },
 			noisyBaseline: { ...v4.noisyBaseline!, notApplicable: { a: "new stock build", b: "the synthetic runs carry no task set" } },
 		};
 		// This run: 8 of 9 in every session, and its s12 pair dropped (the candidate unit invalid; 1 of 12 is within 10%).
@@ -394,7 +394,7 @@ test("fixes-6: scripts/floor-check.ts prints the partial floor from the stored f
 		storeRun(runs, "now-v2", { sessions: 4, candidateFacts: 8, stockFacts: 6, taskset: "v2", seed: "e4-v1" });
 		const decision: DecisionFile = {
 			...v4,
-			fixedFloor: { ...v4.fixedFloor!, reference: { run: "ref-v1", arm: "candidate", why: "test", inputsSha256: readingInputsSha256(join(runs, "ref-v1")), expected: { pairs: 4, facts: { k: 32, n: 36 }, compliance: { k: 4, n: 4 } }, leaveOutFacts: ["f5"], tasks: ["t1"], sameSeed: true, leaveOutFlagged: true } },
+			fixedFloor: { factPoints: v4.fixedFloor!.factPoints!, compliancePoints: v4.fixedFloor!.compliancePoints!, reading: v4.fixedFloor!.reading!, reference: { run: "ref-v1", arm: "candidate", why: "test", inputsSha256: readingInputsSha256(join(runs, "ref-v1")), expected: { pairs: 4, facts: { k: 32, n: 36 }, compliance: { k: 4, n: 4 } }, leaveOutFacts: ["f5"], tasks: ["t1"], sameSeed: true, leaveOutFlagged: true } },
 		};
 		const text = floorCheck(join(runs, "now-v2"), join(runs, "ref-v1"), decision).join("\n");
 		assert.match(text, /^# Fixed floor, checked by hand \(NOT the gated reading\)/);

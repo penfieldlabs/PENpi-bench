@@ -316,7 +316,7 @@ test("pre-registration on the paid 0.7.0 profile, without spending: a dirty tree
 				// a deleted tracked file
 			}
 		}
-		const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=fixture", "-c", "user.email=fixture@e4.invalid", ...args], { stdio: "ignore" });
+		const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=fixture", "-c", "user.email=fixture@e4.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "ignore" });
 		git("init", "--quiet");
 		git("add", "-A");
 		git("commit", "--quiet", "-m", "fixture");
