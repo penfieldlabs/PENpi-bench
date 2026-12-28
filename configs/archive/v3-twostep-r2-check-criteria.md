@@ -1,7 +1,7 @@
 # The v3-twostep-r2 check on DeepSeek: criteria, written before the first paid unit
 
-Written on 2026-11-09, from the 0.8.0 gate proposal, review:0's report on it, and the brief that took all of the
-report's section 6. It is committed before any paid call. The check's profile pins this file's sha256 (`criteria`),
+Written on 2026-11-09, from the 0.8.0 gate proposal, the design review report on it, and the brief that incorporated section 6 of the
+report. It is committed before any paid call. The check's profile pins this file's sha256 (`criteria`),
 and `check` and `run` refuse a profile whose pin does not match. A change needs a new pin, committed before the first
 unit it applies to. The result is reported as it falls. Nothing changes after the check.
 

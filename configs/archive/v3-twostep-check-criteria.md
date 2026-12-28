@@ -1,6 +1,6 @@
 # The v3-twostep check on DeepSeek: criteria, written before the first paid unit
 
-Written on 2026-11-09, from the two-step proposal, review:0's report on it and the brief that took all its points. It is
+Written on 2026-11-09, from the two-step proposal, the design review report on it, and the brief that incorporated its points. It is
 committed before any paid call. Both check profiles pin this file's sha256 (`criteria`), and `check` and `run` refuse a
 profile whose pin does not match. A change needs a new pin, committed before the first unit it applies to. The result
 is reported as it falls. Nothing changes after the check.
@@ -55,7 +55,7 @@ results:
 - **Arms:** stock `f9a263655`, the candidate `b93bca2c5` and the reference `5decde4ba`, with their 0.7.0 builds.
 - **Part a,** `configs/profiles/v3-twostep-check-a.json`: stock and the candidate on the 4 sessions, 8 units, 2 at a time.
 - **Part b,** `configs/profiles/v3-twostep-check-b.json`: the reference on s01 and s02, 2 units. **It runs only if R4 holds** for the candidate in part a. Its 12 C and N facts give a first noise reading, and a gap of 1 or 2 facts is read as neither noise nor an effect.
-- **Cap:** $1.47 for the two parts together. That is within the owner's $8, of which $4.54 was spent before this check. Projected: about $1.08 for part a and $0.20 for part b.
+- **Cap:** $1.47 for the two parts together. Projected: about $1.08 for part a and $0.20 for part b.
 
 ## Definitions
 

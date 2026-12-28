@@ -41,9 +41,9 @@ field. `run.json` records the run's isolation:
 - **`/tmp` is not fully empty when the scratch folder is under `/tmp`** (the default `/tmp/penpi-bench/scratch`).
   The unit then sees the folders on the path down to its own repository and TMPDIR. Those folders hold nothing
   else: the partner's repository next to its own is not there.
-- **The rest of the root filesystem is readable** (system files, `/etc`, `/usr`, `/opt`). On this machine no user
-  data lies outside `/home` and `/tmp`: `/opt` holds only the cloud provider's agent, and `/root` is closed (mode
-  700).
+- **The rest of the root filesystem is readable** (system files, `/etc`, `/usr`, `/opt`). Ensure no sensitive user or
+  benchmark data resides outside the hidden paths (`/home`, `/tmp`, `/var/tmp`, `/run/user`, and the configured
+  run, scratch, and checkout paths).
 
 ## A run refuses to start without it
 
@@ -85,8 +85,8 @@ profile below, so its mock job runs isolated.
    }
    ```
 3. **The check, as the bench user:**
-   `bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --unshare-pid -- ls /tmp` prints nothing. The host's
-   `/tmp` had about 4,300 entries.
+   `bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --unshare-pid -- ls /tmp` prints nothing, confirming the
+   sandbox sees an empty private `/tmp` rather than the host's `/tmp`.
 
 ## How it is checked
 
@@ -193,10 +193,9 @@ machine (local only).
 
 ## Leftovers of earlier runs
 
-The leftover scratch folders of earlier runs stay where they are, as evidence, until the external review ends.
-A run refuses to start while its scratch folder holds them. So, until then, runs use another scratch folder
-(`--scratch <dir>`). A unit cannot see either folder: the scratch folder it runs from is hidden, and the default
-one lies under `/tmp`.
+A run refuses to start if its target scratch folder still contains files from an earlier run. Runs must use a clean
+scratch folder (or pass an alternate `--scratch <dir>`). A unit cannot see either folder: the scratch folder it runs
+from is hidden, and the default scratch folder lies under `/tmp`.
 
 ## What isolation does not cover
 

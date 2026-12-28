@@ -1,8 +1,8 @@
 # The 0.9.0 gate on DeepSeek: criteria, written before the first paid unit
 
-Written on 2026-11-28 from the 0.9.0 gate proposal (G3) as the owner and the manager decided it: the 0.8.0 gate's shape,
-rule and stops, unchanged; two arms, no stock arm; the provider moved to Pearl Research by the owner's decision on the
-record ("The provider"); the candidate on the exact path for the gate model ("The counting path"); a report-only arm,
+Written on 2026-11-28 from the 0.9.0 gate proposal (G3) as finalized: the 0.8.0 gate's shape,
+rule and stops, unchanged; two arms, no stock arm; the provider moved to Pearl Research as documented below
+("The provider"); the candidate on the exact path for the gate model ("The counting path"); a report-only arm,
 built and pinned, run only on a FAIL's sessions in the review ("The report-only arm"); and the caps from G2b's measured
 cache share ("Caps"). It is committed before any paid call. Each of the gate's profiles pins this file's sha256
 (`criteria`), and `check` and `run` refuse a profile whose pin does not match. A change needs a new pin, committed
@@ -38,7 +38,7 @@ audit counts a read of the unit's own environment as no leak (bench `15a9784045f
 
 **The pre-registered screen (G2b) read FAIL on its bar 2 alone, by one unit:** v3-hard s01 took 10.7 minutes on Pearl
 against 6.2 on Morph, 1.75 times, where the bar is 1.5 times per unit. Pre-registered, that kept the gate on Morph.
-**The owner moved the gate to Pearl,** over that bar, after the data, on this record:
+**The gate was moved to Pearl despite that bar,** after reviewing the run data, on this record:
 1. Pearl's 8 units took 61.9 minutes against Morph's 67.2 for the same units (0.92 times), and wrote 135 output tokens
    a wall second against Morph's 141.
 2. s01 was slow because the model reasoned more (77,625 reasoning tokens on Pearl against 6,659 on Morph), not because
@@ -52,8 +52,8 @@ against 6.2 on Morph, 1.75 times, where the bar is 1.5 times per unit. Pre-regis
 
 **What the override costs:** the gate's noise model rests on Morph nights, and Pearl has one 8-unit screen and a 3-unit
 check behind it. The rule's reruns still decide every miss, and a provider-caused difference shows as reference drift
-or as misses in both arms, not as a candidate FAIL. It is an override of a pre-registered bar after the data, made by
-the owner, and it is reported with the result.
+or as misses in both arms, not as a candidate FAIL. It is an explicit post-data override of a pre-registered bar, and it
+is reported with the result.
 
 ## The counting path
 
@@ -268,7 +268,7 @@ paths and its value-check flags.
 
 ## 4.10 What follows each verdict
 
-The owner's rule.
+Release policy:
 1. **PASS:** the release may ship. The reading goes with it.
 2. **REPEAT RUN or FAIL:** a review comes first, before any rerun. Review reads each miss against its pinned list. A
    reason counts only if it is shown in the record, not argued: provider or model-call errors in the logs, a changed

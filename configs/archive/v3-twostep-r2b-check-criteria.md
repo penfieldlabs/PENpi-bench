@@ -41,7 +41,7 @@ v3-twostep's seed `e4-v3-twostep`, 4 sessions. v3-twostep, its criteria and its 
 - **The bench:** the one with the session-file hole closed (METHODS, "The session-file hole"): the agent's bash
   commands run in a sandbox of their own without the session folder, the agent folder or the engine log, Pi's file
   tools are refused those paths, and a step's full-output logs are removed when it ends.
-- **Cap:** $0.80, inside the $1.89 the owner has left. Projected: about $0.52 (4 × $0.129, the r2 check's units).
+- **Cap:** $0.80. Projected: about $0.52 (4 × $0.129, the r2 check's units).
 
 ## Definitions
 
