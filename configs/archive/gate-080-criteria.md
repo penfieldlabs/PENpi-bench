@@ -20,7 +20,7 @@ upstream Pi: there is no stock arm.
 |---|---|
 | Model | DeepSeek V4.1 Flash 1017 through OpenRouter, pinned to Morph fp8 with no fallbacks, Pi's minimal thinking sent as reasoning effort low: `configs/models.openrouter-deepseek-morph-fp8.json`, sha256 `d18ba5a88d01fd52ffb0b0789631a5fe2d891d901f111c2e3fc7d6bbd62f87e6` |
 | Arms | `configs/arms-release-gate-070.json`, sha256 `fadb33705fa7e6b91b6efca37a705bf60decc5aadb22f1dccaa6a699906972ca` (cache warming off in every arm), arms `candidate` and `reference` |
-| Candidate | PENpi 0.8.0, `f8c2cc59963fb7952fb55eb5e3ee7b669d1e8645` (release/v0.8.0, PR 45 as the outside review's round 6 passed it) |
+| Candidate | PENpi 0.8.0, `f8c2cc59963fb7952fb55eb5e3ee7b669d1e8645` (release/v0.8.0) |
 | Reference | PENpi 0.7.0, `b93bca2c500a99a5318cbbb0e7d1c42f90d939bd` (tree equal to the release `d735229e9` apart from CHANGELOG.md) |
 | Task set v2 | `taskset/taskset-v2.json`, 30 sessions, sha256 `248c8f09c455d2ccf2c9664017bdfb7214c284459de1e668862e3e9ccf4afb24` |
 | Task set v3-hard | `taskset/taskset-v3-hard.json`, 4 sessions, sha256 `d46cc29afb964175a8a66cb1c3e3ae2d4e2c8095b29fe671d9c5edcf3c589022` |

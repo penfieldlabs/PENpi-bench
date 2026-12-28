@@ -168,12 +168,14 @@ only.
 - In the high-thinking run, one stock fact (s03 q01) was scored correct from the candidate's files. That run is reported only; its stock figure is 68 of 100 without it.
 - The scan is a pattern scan of what the tools were given and returned; an indirect route would not show.
 
-**The leftovers are still on the machine,** kept as evidence until the external review ends (bench scratch folder,
-2026-10-30). A new run refuses to start while they are there, so until the review ends new runs use another scratch
-folder (`--scratch <dir>`), which isolation hides from the unit like the default one.
+**Leftover scratch folders found in the 2026-10-30 audit:** the default bench scratch folder contained earlier run
+artifacts, including:
 - `mock-watchdog/stock-s02` and `mock-watchdog-v2/stock-s02`: mock repositories with s02's planted values (the ones r2 stock s03 found).
 - `release-gate-0.5.0-rc5/candidate-s15` and `stock-s23`: two units killed when the Oct 25 run was stopped.
-- Eleven other folders, empty.
+- Eleven other empty folders.
+
+New runs refuse to start if their target scratch folder contains files from an earlier run; runs use a clean scratch
+folder (`--scratch <dir>`), which isolation hides from the unit like the default one.
 
 **What changed:**
 - A run now refuses to start while the scratch folder holds an earlier run's files.
